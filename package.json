@@ -1,0 +1,37 @@
+{
+  "name": "@local/sodp-operation",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "SODP 告警运营接入：把告警、事件、FQL 检索、威胁情报、资产、报表等平台能力挂载为 Agent 工具；配置面板填写域名与 API Key，密文存储，保存后自动连接。",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "mcp/newpi-mcp-server.mjs",
+    "skills",
+    "docs",
+    "icon.svg"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-api-remotes",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-settings",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
+    }
+  }
+}

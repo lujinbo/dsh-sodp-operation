@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "SODP operations",
+    "description": "SODP security operations platform integration — mounts alarms, incidents, FQL search, threat intelligence, assets, and reports as Agent tools, so you can pull alarms, triage incidents, and close disposals right in the conversation. Fill in the domain and API key in the configuration panel: the key is stored encrypted and the connection starts automatically; new platform tools appear without updating the plugin.",
+    "detail": "docs/DETAIL.md"
+  }
+}

@@ -1,0 +1,37 @@
+# SODP 告警运营接入（@local/sodp-operation）
+#
+# 行 1  SODP-config     本 bundle 的配置插件：插件管理页提供配置面板，
+#                         保存后写入凭据库（SODP_BASE_URL / SODP_API_KEY），
+#                         并注册 SODP_status 诊断工具。
+# 行 2  SODP-newpi-mcp  内置 MCP 适配器（stdio → Web 系统 HTTP API）：
+#                         env 通过 ${credential:REF} 模板在运行时从凭据库解析，
+#                         Key 轮换即时生效，无需重启或改配置文件。
+#                         首次启动未配置时处于 waiting-credentials（不阻塞 Harness 启动），
+#                         在配置面板保存 Key 后自动连接，远端工具以 mcp__SODP__<tool> 出现。
+- insert:
+    - id: SODP-config
+      name: '@local/sodp-operation'
+      config:
+        host: https://console.bigtong.cn
+        apiKey: ''
+        resetCredentials: false
+
+    - id: SODP-newpi-mcp
+      name: '@deepseek-ai/dsh-mcp-client'
+      config:
+        serverName: SODP
+        transport: stdio
+        # !!js 运行时求值：node 从 profile 安装的运行时锚点解析，脚本从 profile
+        # node_modules 的目录链接解析（机器无关，随 bundle 目录链接位置自适应）
+        command: !!js process.env.DSH_NODE_EXECUTABLE || 'node'
+        args:
+          - !!js "process.env.DSH_PROFILE_DIR
+            ? process.env.DSH_PROFILE_DIR + '/node_modules/@local/sodp-operation/mcp/newpi-mcp-server.mjs'
+            : '/Users/lujinbo/Project/go/bigtong/dsh-market/dsh-sodp-operation/mcp/newpi-mcp-server.mjs'"
+        env:
+          NEWPI_BASE_URL: '${credential:SODP_BASE_URL}'
+          NEWPI_API_KEY: '${credential:SODP_API_KEY}'
+          NEWPI_ENABLE_INCIDENT_CREATE: '${credential:SODP_INCIDENT_CREATE_ENABLED}'
+        expandTemplates: true
+        toolCallTimeoutMs: 60000
+        failOnStartupError: false
