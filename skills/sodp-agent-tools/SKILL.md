@@ -32,12 +32,25 @@ The tool schema exposed by MCP is the source of truth for exact parameters. This
 
 Read `references/sodp-tool-catalog.md` when choosing among the available SODP tools or when the user asks what the platform Agent can do.
 
-High-signal defaults:
+### Native orchestration tools (use these FIRST — one call replaces 5–8 serial MCP calls)
+
+Decision tree:
+
+- **Unprocessed-alarm triage sweep** (待处置告警批量研判, e.g. "研判今日未处理的告警") → `sodp_triage_pending_alarms` (single call: filtered alarm list + grouping/dedup + priority ranking + public-IP intelligence enrichment + per-item drill-down suggestion). Then drill into specific high-priority alarms with `sodp_triage_alarm`.
+- **Full incident investigation** (全景研判) → `sodp_investigate_incident` (single call: detail + alarm timeline + narratives + operation logs + knowledge + public-IP IOC enrichment, budgeted output). Drill down only when you need: page 11+ of alarms (`sodp_incident_alarms` with `page+1`), full untruncated raw logs (`sodp_alarm_raw_event`), or attachment downloads.
+- **Single alarm deep-dive** (单告警溯源) → `sodp_triage_alarm` (detail + raw-event samples + existing AI report + IDS rule context + IOC enrichment in one call).
+- **Two or more IOCs to check** → `sodp_batch_ioc_check` (auto-classify, dedupe, skip private IPs, concurrent intelligence + IP profile, optional 7-day platform hit check). NEVER loop single-IOC `sodp_intelligence_query` calls when ≥2 IOCs are involved.
+- **Local file hash reputation** → `sodp_check_local_file` (streams md5/sha1/sha256 locally; only digests leave the machine — file bytes are never uploaded).
+- **Local log IOC sweep** → `sodp_scan_local_iocs` (extract public IPs/domains/URLs/hashes from a local text log, batch-check them).
+- **Export a forensic report** → `sodp_export_incident_report` (renders the investigation into a workspace Markdown/JSON file with six sections; output path must stay inside the workspace).
+- **Connection/config diagnostics** → `SODP_status` (credential state without plaintext, write mode, tool domains, probe latency, registered native tools).
+
+### High-signal defaults for single-purpose calls
 
 - Use `sodp_fql_query` for Haiti desktop-style alarm, incident, event, and log searches. The payload field is `filter`, not `query`.
 - Use `sodp_alarm_search` and `sodp_incident_search` for structured API-compatible searches with known fields.
 - Use `sodp_alarm_detail`, `sodp_alarm_relations`, and `sodp_alarm_raw_event` to move from aggregated alarm to evidence.
-- Use `sodp_incident_detail`, `sodp_incident_alarms`, `sodp_incident_narratives`, `sodp_incident_operation_logs`, and `sodp_knowledge_recommendations` to build an incident investigation view.
+- Use `sodp_incident_detail`, `sodp_incident_alarms`, `sodp_incident_narratives`, `sodp_incident_operation_logs`, and `sodp_knowledge_recommendations` to build an incident investigation view (only when a native orchestration tool does not fit).
 - Use `sodp_incident_append_narrative` only after the user confirms writing an analysis, conclusion, suggestion, or disposal operation back to an incident.
 - Use `sodp_incident_change_name`, `sodp_incident_change_level`, and `sodp_incident_update_disposal_operations` only after the user confirms the exact target incident and final value. Call `sodp_disposal_operations` first when selecting disposal operation ids.
 - Use `sodp_fql_fields`, `sodp_fql_suggest`, and `sodp_fql_validate` before constructing uncertain FQL.

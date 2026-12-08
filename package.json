@@ -1,9 +1,9 @@
 {
   "name": "@local/sodp-operation",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
-  "description": "SODP 告警运营接入：把告警、事件、FQL 检索、威胁情报、资产、报表等平台能力挂载为 Agent 工具；配置面板填写域名与 API Key，密文存储，保存后自动连接。",
+  "description": "SODP 安全运营平台接入：远端平台工具（告警/事件/FQL/情报/资产/报表）经只读门禁与工具域裁剪动态挂载；内置事件全景研判、单告警溯源、批量 IOC 核查、本地文件撞情报、日志 IOC 扫描、取证报告落盘等原生编排工具；配置面板管理域名/API Key（密文存储）与写模式/工具域策略。",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
@@ -13,6 +13,7 @@
   "files": [
     "index.js",
     "client.js",
+    "lib",
     "cordis.patch.yml",
     "locale/*.json",
     "mcp/newpi-mcp-server.mjs",

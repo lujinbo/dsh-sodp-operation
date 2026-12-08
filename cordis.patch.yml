@@ -6,6 +6,8 @@
 # 行 2  SODP-newpi-mcp  内置 MCP 适配器（stdio → Web 系统 HTTP API）：
 #                         env 通过 ${credential:REF} 模板在运行时从凭据库解析，
 #                         Key 轮换即时生效，无需重启或改配置文件。
+#                         NEWPI_WRITE_MODE（readonly/confirm）与 NEWPI_TOOL_DOMAINS
+#                         （core/full/逗号域名列表）实现只读门禁与域裁剪护栏。
 #                         首次启动未配置时处于 waiting-credentials（不阻塞 Harness 启动），
 #                         在配置面板保存 Key 后自动连接，远端工具以 mcp__SODP__<tool> 出现。
 - insert:
@@ -15,6 +17,8 @@
         host: https://console.bigtong.cn
         apiKey: ''
         resetCredentials: false
+        writeMode: readonly
+        toolDomains: core
 
     - id: SODP-newpi-mcp
       name: '@deepseek-ai/dsh-mcp-client'
@@ -32,6 +36,8 @@
           NEWPI_BASE_URL: '${credential:SODP_BASE_URL}'
           NEWPI_API_KEY: '${credential:SODP_API_KEY}'
           NEWPI_ENABLE_INCIDENT_CREATE: '${credential:SODP_INCIDENT_CREATE_ENABLED}'
+          NEWPI_WRITE_MODE: '${credential:SODP_WRITE_MODE}'
+          NEWPI_TOOL_DOMAINS: '${credential:SODP_TOOL_DOMAINS}'
         expandTemplates: true
         toolCallTimeoutMs: 60000
         failOnStartupError: false

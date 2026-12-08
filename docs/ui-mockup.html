@@ -1,0 +1,2334 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SODP 告警运营 · DSH 插件 UI 交互原型稿</title>
+<style>
+  :root, [data-theme="dark"] {
+    --bg-app: #0d1117;
+    --bg-sidebar: #11161f;
+    --bg-main: #131922;
+    --bg-card: #18202c;
+    --bg-card-alt: #1e2837;
+    --bg-hover: #243042;
+    --bg-elevated: #1c2635;
+    --border: #283548;
+    --border-subtle: #1f2a3a;
+    --ink-1: #e6edf5;
+    --ink-2: #a3b3c6;
+    --ink-3: #6e8098;
+    --accent: #4da3ff;
+    --accent-soft: rgba(77, 163, 255, 0.13);
+    --accent-border: rgba(77, 163, 255, 0.42);
+    --crit: #ff5d5d;
+    --crit-soft: rgba(255, 93, 93, 0.12);
+    --high: #ff9a3d;
+    --high-soft: rgba(255, 154, 61, 0.12);
+    --med: #ffd24d;
+    --med-soft: rgba(255, 210, 77, 0.12);
+    --low: #59b3d9;
+    --low-soft: rgba(89, 179, 217, 0.12);
+    --ok: #3ecf8e;
+    --ok-soft: rgba(62, 207, 142, 0.12);
+    --purple: #a78bfa;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  }
+
+  [data-theme="light"] {
+    --bg-app: #eef2f7;
+    --bg-sidebar: #f5f7fa;
+    --bg-main: #f9fbfd;
+    --bg-card: #ffffff;
+    --bg-card-alt: #f2f5f9;
+    --bg-hover: #e9eef5;
+    --bg-elevated: #ffffff;
+    --border: #d8e0eb;
+    --border-subtle: #e6ecf4;
+    --ink-1: #17212f;
+    --ink-2: #4b5c73;
+    --ink-3: #7b8ba1;
+    --accent: #1d74f5;
+    --accent-soft: rgba(29, 116, 245, 0.1);
+    --accent-border: rgba(29, 116, 245, 0.36);
+    --crit: #e03131;
+    --crit-soft: rgba(224, 49, 49, 0.09);
+    --high: #e86c00;
+    --high-soft: rgba(232, 108, 0, 0.09);
+    --med: #b78103;
+    --med-soft: rgba(183, 129, 3, 0.1);
+    --low: #0b7fab;
+    --low-soft: rgba(11, 127, 171, 0.09);
+    --ok: #129960;
+    --ok-soft: rgba(18, 153, 96, 0.09);
+    --purple: #7c3aed;
+    --shadow: 0 12px 32px rgba(15, 23, 42, 0.12);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg-app); color: var(--ink-1); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Inter", "Microsoft YaHei", sans-serif; font-size: 14px; line-height: 1.5; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  code, pre, .mono { font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, monospace; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* ===== 顶部原型切换说明条 ===== */
+  .proto-bar {
+    height: 36px;
+    background: #090d13;
+    color: #b9c7d8;
+    border-bottom: 1px solid #222f40;
+    display: flex;
+    align-items: center;
+    padding: 0 14px;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .proto-badge {
+    background: rgba(77, 163, 255, 0.18);
+    color: #7cc0ff;
+    border: 1px solid rgba(77, 163, 255, 0.35);
+    padding: 1px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+  }
+  .proto-seg {
+    display: inline-flex;
+    background: #141c27;
+    border: 1px solid #263447;
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .proto-seg button {
+    border: none;
+    background: transparent;
+    color: #93a5bc;
+    padding: 2px 10px;
+    border-radius: 4px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .proto-seg button.active {
+    background: #2563eb;
+    color: #fff;
+    font-weight: 600;
+  }
+  .proto-right {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .proto-btn {
+    border: 1px solid #2c3b50;
+    background: #151e2b;
+    color: #cad6e4;
+    padding: 2px 9px;
+    border-radius: 5px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  /* ===== DSH 三栏外壳 AppFrame ===== */
+  .dsh-frame {
+    display: grid;
+    grid-template-columns: 244px minmax(0, 1fr);
+    height: calc(100vh - 36px);
+  }
+  .dsh-frame.with-rightbar {
+    grid-template-columns: 244px minmax(420px, 1.12fr) minmax(380px, 0.88fr);
+  }
+
+  /* ===== 左侧 DSH 导航栏 (ui-sidebar) ===== */
+  .dsh-sidebar {
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 12px 10px;
+    user-select: none;
+  }
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 4px 8px 12px;
+  }
+  .brand-logo {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: 12px;
+  }
+  .brand-title { font-weight: 650; font-size: 13.5px; }
+  .new-session-btn {
+    width: 100%;
+    padding: 7px 10px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--ink-1);
+    text-align: left;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    margin-bottom: 10px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .new-session-btn:hover { background: var(--bg-hover); }
+  .nav-group-label {
+    font-size: 11px;
+    color: var(--ink-3);
+    padding: 8px 8px 4px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .nav-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--ink-2);
+    padding: 7px 10px;
+    border-radius: 7px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    text-align: left;
+    margin-bottom: 2px;
+  }
+  .nav-item:hover { background: var(--bg-hover); color: var(--ink-1); }
+  .nav-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .nav-badge {
+    margin-left: auto;
+    font-size: 11px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--crit-soft);
+    color: var(--crit);
+    font-weight: 600;
+  }
+  .session-list {
+    flex: 1;
+    overflow-y: auto;
+    margin-top: 2px;
+  }
+  .session-item {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 7px 10px;
+    border-radius: 7px;
+    text-align: left;
+    cursor: pointer;
+    display: block;
+    margin-bottom: 2px;
+  }
+  .session-item:hover { background: var(--bg-hover); }
+  .session-item.active { background: var(--bg-card-alt); }
+  .session-item .s-title {
+    font-size: 12.5px;
+    color: var(--ink-1);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .session-item .s-meta {
+    font-size: 11px;
+    color: var(--ink-3);
+    margin-top: 1px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+  .dot-ok { background: var(--ok); }
+  .dot-crit { background: var(--crit); }
+  .dot-high { background: var(--high); }
+  .dot-accent { background: var(--accent); }
+  .sidebar-footer {
+    border-top: 1px solid var(--border);
+    padding-top: 8px;
+    font-size: 12px;
+    color: var(--ink-3);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  /* ===== 主面板区域 (main slot) ===== */
+  .dsh-main {
+    background: var(--bg-main);
+    overflow-y: auto;
+    height: 100%;
+  }
+  .workbench {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 22px 28px 56px;
+  }
+  .wb-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+  .wb-header h1 {
+    font-size: 19px;
+    font-weight: 650;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+  .wb-sub {
+    color: var(--ink-3);
+    font-size: 12.5px;
+  }
+  .wb-status-bar {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12px;
+  }
+  .pill-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+  }
+
+  /* 主工作台 Tabs */
+  .wb-tabs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 18px;
+  }
+  .wb-tab {
+    border: none;
+    background: none;
+    color: var(--ink-2);
+    padding: 9px 14px;
+    font-size: 13.5px;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .wb-tab:hover { color: var(--ink-1); }
+  .wb-tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+    font-weight: 600;
+  }
+  .wb-tab .cnt-pill {
+    font-size: 11px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--bg-card-alt);
+    color: var(--ink-2);
+  }
+  .wb-tab.active .cnt-pill {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .wb-tabs-right {
+    margin-left: auto;
+    display: flex;
+    gap: 6px;
+    padding-bottom: 5px;
+  }
+
+  /* 通用组件 */
+  .btn {
+    padding: 5px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    color: var(--ink-1);
+    font-size: 12.5px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover { background: var(--bg-hover); }
+  .btn-primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  .btn-primary:hover { filter: brightness(1.07); background: var(--accent); }
+  .btn-ghost { background: transparent; }
+  .btn-sm { padding: 3px 9px; font-size: 12px; }
+
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 11.5px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+  .t-crit { color: var(--crit); background: var(--crit-soft); border-color: rgba(255,93,93,.32); }
+  .t-high { color: var(--high); background: var(--high-soft); border-color: rgba(255,154,61,.32); }
+  .t-med  { color: var(--med);  background: var(--med-soft);  border-color: rgba(255,210,77,.32); }
+  .t-low  { color: var(--low);  background: var(--low-soft);  border-color: rgba(89,179,217,.32); }
+  .t-ok   { color: var(--ok);   background: var(--ok-soft);   border-color: rgba(62,207,142,.32); }
+  .t-info { color: var(--accent); background: var(--accent-soft); border-color: var(--accent-border); }
+  .t-dim  { color: var(--ink-2); background: var(--bg-card-alt); border-color: var(--border); }
+
+  /* KPI 指标行 */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 16px;
+  }
+  @media (max-width: 1180px) { .kpi-grid { grid-template-columns: repeat(3, 1fr); } }
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 12px 14px;
+  }
+  .kpi-label { font-size: 12px; color: var(--ink-2); display: flex; justify-content: space-between; }
+  .kpi-val { font-size: 22px; font-weight: 700; margin: 4px 0 2px; letter-spacing: -0.01em; }
+  .kpi-sub { font-size: 11.5px; color: var(--ink-3); }
+  .delta-up { color: var(--crit); }
+  .delta-good { color: var(--ok); }
+
+  /* 卡片网格 */
+  .grid-2 { display: grid; grid-template-columns: 1.55fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1.15fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 1080px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 15px 17px;
+  }
+  .card-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 12px;
+    gap: 8px;
+  }
+  .card-title { font-size: 14px; font-weight: 600; }
+  .card-hint { font-size: 11.5px; color: var(--ink-3); margin-top: 1px; }
+
+  /* 图例与条形排行 */
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--ink-2); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+
+  .rank-row {
+    display: grid;
+    grid-template-columns: 108px 1fr 48px;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+    font-size: 12.5px;
+  }
+  .rank-track {
+    height: 14px;
+    background: var(--bg-card-alt);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .rank-fill { height: 100%; border-radius: 4px; transition: width 0.25s ease; }
+
+  /* 7x24 热力图 */
+  .heatmap-grid {
+    display: grid;
+    grid-template-columns: 38px repeat(12, 1fr);
+    gap: 3px;
+    align-items: center;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+  .hm-cell {
+    height: 17px;
+    border-radius: 3px;
+    background: var(--bg-card-alt);
+    cursor: pointer;
+  }
+  .hm-cell:hover { outline: 1px solid var(--accent); }
+
+  /* 表格 */
+  table.clean { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.clean th {
+    text-align: left;
+    color: var(--ink-3);
+    font-weight: 500;
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  table.clean td {
+    padding: 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: middle;
+  }
+  table.clean tr:last-child td { border-bottom: none; }
+  table.clean tbody tr:hover { background: var(--bg-hover); }
+
+  /* ===== 研判历史筛选与卡片 ===== */
+  .filter-bar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+  }
+  .search-input {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    min-width: 230px;
+    color: var(--ink-1);
+  }
+  .chip {
+    border: 1px solid var(--border);
+    background: var(--bg-card-alt);
+    color: var(--ink-2);
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .chip.active {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .select-box {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 9px;
+    font-size: 12px;
+  }
+
+  .hist-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+    transition: border-color 0.15s;
+  }
+  .hist-card:hover, .hist-card.expanded { border-color: var(--accent-border); }
+  .hist-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    flex-wrap: wrap;
+    cursor: pointer;
+  }
+  .hist-time { font-size: 12px; color: var(--ink-3); min-width: 106px; }
+  .hist-title { font-weight: 600; font-size: 14px; }
+  .hist-tenant { font-size: 12px; color: var(--ink-3); }
+  .hist-head-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .hist-summary {
+    margin-top: 7px;
+    color: var(--ink-2);
+    font-size: 13px;
+    line-height: 1.58;
+  }
+  .hist-meta-row {
+    margin-top: 8px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+  .tool-chip {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-subtle);
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .hist-detail {
+    display: none;
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--border);
+  }
+  .hist-card.expanded .hist-detail { display: block; }
+  .detail-cols {
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 14px;
+    margin-bottom: 12px;
+  }
+  @media (max-width: 960px) { .detail-cols { grid-template-columns: 1fr; } }
+  .evidence-box {
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border-subtle);
+    border-radius: 8px;
+    padding: 11px 13px;
+    font-size: 12.5px;
+  }
+  .evidence-box h4 {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+  .attack-chain {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 8px 10px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    margin-bottom: 8px;
+    font-size: 12px;
+  }
+  .chain-node {
+    padding: 4px 9px;
+    border-radius: 6px;
+    background: var(--bg-card-alt);
+    border: 1px solid var(--border);
+  }
+  .chain-arrow { color: var(--ink-3); font-weight: 700; }
+
+  /* ===== 视角 B：会话流 + 右侧研判画布 ===== */
+  .chat-col {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    background: var(--bg-main);
+  }
+  .chat-header {
+    height: 48px;
+    border-bottom: 1px solid var(--border);
+    padding: 0 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .chat-stream {
+    flex: 1;
+    overflow-y: auto;
+    padding: 18px 22px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .msg-user {
+    align-self: flex-end;
+    max-width: 82%;
+    background: var(--accent-soft);
+    border: 1px solid var(--accent-border);
+    padding: 10px 14px;
+    border-radius: 12px 12px 3px 12px;
+    font-size: 13.5px;
+  }
+  .msg-agent {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  /* DSH tool.call.toolview 富卡片演示 */
+  .tool-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    overflow: hidden;
+  }
+  .tool-card-head {
+    padding: 7px 12px;
+    background: var(--bg-card-alt);
+    border-bottom: 1px solid var(--border-subtle);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+  .tool-card-body { padding: 11px 13px; font-size: 12.5px; }
+  .chat-input-bar {
+    padding: 12px 18px;
+    border-top: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    background: var(--bg-sidebar);
+  }
+
+  /* 右侧停靠画布 (ui-sidebar-right) */
+  .dsh-rightbar {
+    background: var(--bg-sidebar);
+    border-left: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+  .rb-tabbar {
+    height: 42px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    gap: 6px;
+  }
+  .rb-chip {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    cursor: pointer;
+  }
+  .rb-chip.active {
+    color: var(--ink-1);
+    border-color: var(--accent-border);
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .rb-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* ===== 写操作确认弹窗 Modal ===== */
+  .modal-mask {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 9, 15, 0.68);
+    backdrop-filter: blur(3px);
+    display: none;
+    place-items: center;
+    z-index: 200;
+  }
+  .modal-mask.open { display: grid; }
+  .modal {
+    width: min(580px, 94vw);
+    background: var(--bg-elevated);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 18px 20px;
+  }
+  .diff-block {
+    background: var(--bg-app);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    margin: 10px 0;
+  }
+  .diff-add { color: var(--ok); }
+  .diff-old { color: var(--ink-3); text-decoration: line-through; }
+
+  /* 气泡提示 Toast */
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    right: 24px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--accent-border);
+    color: var(--ink-1);
+    padding: 9px 15px;
+    border-radius: 8px;
+    box-shadow: var(--shadow);
+    font-size: 12.5px;
+    display: none;
+    z-index: 300;
+  }
+  .toast.show { display: block; }
+
+  .hidden { display: none !important; }
+  .progress-bar { height: 7px; border-radius: 999px; background: var(--bg-card-alt); overflow: hidden; margin-top: 5px; }
+  .progress-bar > span { display: block; height: 100%; border-radius: 999px; }
+  .form-field { width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg-card-alt); margin-top: 4px; font-size: 13px; }
+</style>
+</head>
+<body>
+
+<!-- 顶部交互稿视角控制栏 -->
+<div class="proto-bar">
+  <span class="proto-badge">UI 原型稿</span>
+  <span>@local/sodp-operation 插件在 DeepSeek Harness 中的三层界面演示：</span>
+  <div class="proto-seg" id="surfaceSwitcher">
+    <button class="active" data-surface="workbench">视角 1：全局「SODP 运营工作台」(main 面板)</button>
+    <button data-surface="copilot">视角 2：对话内图表卡片 + 右侧实时研判画布 (sidebarRight)</button>
+  </div>
+  <div class="proto-right">
+    <button class="proto-btn" id="themeToggle">切换浅色 / 深色主题</button>
+  </div>
+</div>
+
+<!-- DSH 主框架 -->
+<div class="dsh-frame" id="appFrame">
+
+  <!-- 左侧导航栏 (dsh-client-ui-sidebar) -->
+  <aside class="dsh-sidebar">
+    <div class="brand-row">
+      <div class="brand-logo">DS</div>
+      <div>
+        <div class="brand-title">DeepSeek Harness</div>
+        <div style="font-size:11px;color:var(--ink-3)">SecOps Workspace</div>
+      </div>
+    </div>
+
+    <button class="new-session-btn" onclick="startTriageSession('新安全研判会话', '请汇总近 24 小时严重级别告警并按失陷风险排序')">
+      <span>+ 新建研判会话</span>
+      <span style="font-size:11px;color:var(--ink-3)">⌘N</span>
+    </button>
+
+    <div class="nav-group-label">全局面板 (sidebar.panellist)</div>
+    <button class="nav-item active" id="navWorkbench" onclick="switchSurface('workbench'); switchWbTab('overview')">
+      <span>[S]</span>
+      <span>SODP 告警运营台</span>
+      <span class="nav-badge num" id="pendingBadge">6</span>
+    </button>
+    <button class="nav-item" id="navConfig" onclick="switchSurface('workbench'); switchWbTab('config')">
+      <span>[C]</span>
+      <span>插件配置 · SODP</span>
+    </button>
+
+    <div class="nav-group-label" style="margin-top:8px">近期研判会话 (Sessions)</div>
+    <div class="session-list">
+      <button class="session-item" id="sess-1" onclick="openCaseInCopilot('ALM-20261207-0031')">
+        <div class="s-title"><span class="dot dot-crit"></span>ALM-0031 可疑 C2 外联研判</div>
+        <div class="s-meta">18:42 · 某省政务云 · 待回写</div>
+      </button>
+      <button class="session-item" id="sess-2" onclick="openCaseInCopilot('INC-8823')">
+        <div class="s-title"><span class="dot dot-high"></span>INC-8823 医保 SQL 注入排查</div>
+        <div class="s-meta">17:15 · 某市医保平台 · 已回写</div>
+      </button>
+      <button class="session-item" id="sess-3" onclick="openCaseInCopilot('ALM-20261207-0112')">
+        <div class="s-title"><span class="dot dot-ok"></span>CDN 回源目录遍历误报核查</div>
+        <div class="s-meta">15:03 · 某集团门户 · 已忽略</div>
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <span>● MCP: 52 工具就绪</span>
+      <span class="mono">v0.2.0</span>
+    </div>
+  </aside>
+
+  <!-- ==================== 视角 1：全局 SODP 运营工作台 ==================== -->
+  <main class="dsh-main" id="viewWorkbench">
+    <div class="workbench">
+      <div class="wb-header">
+        <h1>
+          <span>SODP 安全运营工作台</span>
+          <span class="tag t-ok">● 已连接</span>
+        </h1>
+        <span class="wb-sub mono">https://console.bigtong.cn · 多租户作用域保护开启</span>
+        <div class="wb-status-bar">
+          <select class="select-box" id="globalRange" onchange="updateKpiRange(this.value)">
+            <option value="24h">近 24 小时</option>
+            <option value="7d" selected>近 7 天</option>
+          </select>
+          <span style="font-size:11.5px;color:var(--ink-3)">数据最长保留 7 天</span>
+          <button class="btn btn-sm" onclick="showToast('已通过 Host RPC 同步最新 SODP 告警与历史数据')">↻ 刷新数据</button>
+        </div>
+      </div>
+
+      <!-- 工作台 5 大模块 Tabs -->
+      <div class="wb-tabs" id="wbTabs">
+        <button class="wb-tab active" data-tab="overview">态势图表总览</button>
+        <button class="wb-tab" data-tab="queue">待研判值班台 <span class="cnt-pill num" id="queueCountPill" style="color:var(--crit)">6</span></button>
+        <button class="wb-tab" data-tab="history">分析历史档案 <span class="cnt-pill num" id="histCountPill">5</span></button>
+        <button class="wb-tab" data-tab="hunting">FQL 与情报速查</button>
+        <button class="wb-tab" data-tab="config">设备健康与配置 <span class="cnt-pill num" style="color:var(--crit)" title="最近离线设备数">4 离线</span></button>
+        <div class="wb-tabs-right">
+          <button class="btn btn-sm btn-primary" onclick="switchSurface('copilot')">打开实时对话研判画布 →</button>
+        </div>
+      </div>
+
+      <!-- ========== Tab 1: 态势图表总览 ========== -->
+      <section id="tab-overview">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-label"><span>聚合告警总量</span><span class="delta-up num" id="kpi-alarms-delta">↑ 12%</span></div>
+            <div class="kpi-val num" id="kpi-alarms">1,284</div>
+            <div class="kpi-sub">原始事件 48,920 条</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>待处置安全事件</span><span class="tag t-crit">需关注</span></div>
+            <div class="kpi-val num" id="kpi-pending" style="color:var(--high)">37</div>
+            <div class="kpi-sub">其中严重 3 · 高危 9</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>高置信失陷主机</span><span class="delta-up">C2 / Webshell</span></div>
+            <div class="kpi-val num" id="kpi-crit" style="color:var(--crit)">4</div>
+            <div class="kpi-sub">涉及 2 个客户租户</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>AI 研判覆盖率</span><span class="delta-good">↑ 18%</span></div>
+            <div class="kpi-val num" id="kpi-ai-cov">84.6%</div>
+            <div class="kpi-sub">累计归档 64 份研判卷宗</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>AI 识别误报过滤</span><span class="delta-good">降噪比</span></div>
+            <div class="kpi-val num" id="kpi-fp">61.2%</div>
+            <div class="kpi-sub">节省约 19.5 人时/周</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>平均单案研判耗时</span><span class="delta-good">↓ 74%</span></div>
+            <div class="kpi-val num" id="kpi-mttr">42s</div>
+            <div class="kpi-sub">平均调用 4.3 个平台工具</div>
+          </div>
+        </div>
+
+        <!-- 第一排图表：堆叠趋势 + 折线双轴 & 研判结论环形图 -->
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">告警等级堆叠趋势 & AI 自动研判量</div>
+                <div class="card-hint">柱状：sodp_alarm_search 按日等级聚合 · 折线：本地 Agent 研判场次</div>
+              </div>
+              <div class="legend">
+                <span><i style="background:var(--crit)"></i>严重</span>
+                <span><i style="background:var(--high)"></i>高危</span>
+                <span><i style="background:var(--med)"></i>中危</span>
+                <span><i style="background:var(--low)"></i>低危</span>
+                <span><i style="background:var(--accent);border-radius:50%"></i>AI 研判率</span>
+              </div>
+            </div>
+            <svg viewBox="0 0 600 205" width="100%" role="img" aria-label="近7天告警与AI研判趋势">
+              <g stroke="var(--border-subtle)" stroke-width="1">
+                <line x1="40" y1="22" x2="582" y2="22"/>
+                <line x1="40" y1="66" x2="582" y2="66"/>
+                <line x1="40" y1="110" x2="582" y2="110"/>
+                <line x1="40" y1="154" x2="582" y2="154"/>
+              </g>
+              <g fill="var(--ink-3)" font-size="10.5">
+                <text x="8" y="26">240</text>
+                <text x="8" y="70">160</text>
+                <text x="14" y="114">80</text>
+                <text x="20" y="158">0</text>
+              </g>
+              <!-- 7 天堆叠柱 -->
+              <g>
+                <rect x="64"  y="56" width="36" height="10" rx="2" fill="var(--crit)"/>
+                <rect x="64"  y="66" width="36" height="28" fill="var(--high)"/>
+                <rect x="64"  y="94" width="36" height="34" fill="var(--med)"/>
+                <rect x="64"  y="128" width="36" height="26" fill="var(--low)"/>
+
+                <rect x="140" y="64" width="36" height="8" rx="2" fill="var(--crit)"/>
+                <rect x="140" y="72" width="36" height="24" fill="var(--high)"/>
+                <rect x="140" y="96" width="36" height="30" fill="var(--med)"/>
+                <rect x="140" y="126" width="36" height="28" fill="var(--low)"/>
+
+                <rect x="216" y="42" width="36" height="15" rx="2" fill="var(--crit)"/>
+                <rect x="216" y="57" width="36" height="36" fill="var(--high)"/>
+                <rect x="216" y="93" width="36" height="35" fill="var(--med)"/>
+                <rect x="216" y="128" width="36" height="26" fill="var(--low)"/>
+
+                <rect x="292" y="68" width="36" height="7" rx="2" fill="var(--crit)"/>
+                <rect x="292" y="75" width="36" height="22" fill="var(--high)"/>
+                <rect x="292" y="97" width="36" height="31" fill="var(--med)"/>
+                <rect x="292" y="128" width="36" height="26" fill="var(--low)"/>
+
+                <rect x="368" y="49" width="36" height="12" rx="2" fill="var(--crit)"/>
+                <rect x="368" y="61" width="36" height="32" fill="var(--high)"/>
+                <rect x="368" y="93" width="36" height="34" fill="var(--med)"/>
+                <rect x="368" y="127" width="36" height="27" fill="var(--low)"/>
+
+                <rect x="444" y="34" width="36" height="18" rx="2" fill="var(--crit)"/>
+                <rect x="444" y="52" width="36" height="40" fill="var(--high)"/>
+                <rect x="444" y="92" width="36" height="34" fill="var(--med)"/>
+                <rect x="444" y="126" width="36" height="28" fill="var(--low)"/>
+
+                <rect x="520" y="38" width="36" height="16" rx="2" fill="var(--crit)"/>
+                <rect x="520" y="54" width="36" height="36" fill="var(--high)"/>
+                <rect x="520" y="90" width="36" height="36" fill="var(--med)"/>
+                <rect x="520" y="126" width="36" height="28" fill="var(--low)"/>
+              </g>
+              <!-- AI 研判覆盖折线 -->
+              <polyline fill="none" stroke="var(--accent)" stroke-width="2.5"
+                points="82,78 158,72 234,54 310,66 386,52 462,40 538,35"/>
+              <g fill="var(--bg-card)" stroke="var(--accent)" stroke-width="2.2">
+                <circle cx="82" cy="78" r="4"/><circle cx="158" cy="72" r="4"/>
+                <circle cx="234" cy="54" r="4"/><circle cx="310" cy="66" r="4"/>
+                <circle cx="386" cy="52" r="4"/><circle cx="462" cy="40" r="4"/>
+                <circle cx="538" cy="35" r="4.5"/>
+              </g>
+              <g fill="var(--ink-3)" font-size="11" text-anchor="middle">
+                <text x="82" y="178">12-01</text><text x="158" y="178">12-02</text>
+                <text x="234" y="178">12-03</text><text x="310" y="178">12-04</text>
+                <text x="386" y="178">12-05</text><text x="462" y="178">12-06</text>
+                <text x="538" y="178" fill="var(--ink-1)" font-weight="600">今天</text>
+              </g>
+            </svg>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">AI 研判定性分布 & 闭环漏斗</div>
+                <div class="card-hint">区分真实失陷威胁与拦截噪音 · 支持点击跳历史</div>
+              </div>
+              <button class="btn btn-sm" onclick="switchWbTab('history')">查看明细 →</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:18px;margin-bottom:14px">
+              <svg viewBox="0 0 150 150" width="122" style="flex-shrink:0">
+                <g transform="rotate(-90 75 75)">
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="var(--bg-card-alt)" stroke-width="20"/>
+                  <!-- 误报 61% -->
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="#3ecf8e" stroke-width="20" stroke-dasharray="199.3 326.7"/>
+                  <!-- 观测级攻击 25% -->
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="#ffd24d" stroke-width="20" stroke-dasharray="81.7 326.7" stroke-dashoffset="-199.3"/>
+                  <!-- 真实威胁 14% -->
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="#ff5d5d" stroke-width="20" stroke-dasharray="45.7 326.7" stroke-dashoffset="-281"/>
+                </g>
+                <text x="75" y="72" text-anchor="middle" fill="var(--ink-1)" font-size="19" font-weight="700">64</text>
+                <text x="75" y="89" text-anchor="middle" fill="var(--ink-3)" font-size="10">已研判案件</text>
+              </svg>
+              <div style="flex:1;font-size:12.5px;display:flex;flex-direction:column;gap:7px">
+                <div style="display:flex;justify-content:space-between"><span><span class="dot dot-crit"></span> 真实失陷/高危威胁</span><b class="num">9 (14%)</b></div>
+                <div style="display:flex;justify-content:space-between"><span><span class="dot" style="background:var(--med)"></span> 攻击已拦截(观测级)</span><b class="num">16 (25%)</b></div>
+                <div style="display:flex;justify-content:space-between"><span><span class="dot dot-ok"></span> 业务/扫描器误报</span><b class="num">39 (61%)</b></div>
+              </div>
+            </div>
+            <div style="border-top:1px solid var(--border-subtle);padding-top:10px;font-size:12px">
+              <div style="display:flex;justify-content:space-between;color:var(--ink-2)">
+                <span>事件闭环进度（sodp_incident_stats）</span>
+                <span class="num">已回写平台 52 / 64</span>
+              </div>
+              <div class="progress-bar"><span style="width:81%;background:linear-gradient(90deg,var(--accent),var(--ok))"></span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 第二排图表：攻击类型 Top6 + 高频攻击源 IP + 7x24 时段热力图 -->
+        <div class="grid-3">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">高频攻击类型 Top 6</div>
+                <div class="card-hint">点击分类可在 FQL 速查中检索</div>
+              </div>
+            </div>
+            <div class="rank-row"><span>SQL 注入尝试</span><div class="rank-track"><div class="rank-fill" style="width:92%;background:var(--crit)"></div></div><span class="num" style="text-align:right">312</span></div>
+            <div class="rank-row"><span>SSH/RDP 爆破</span><div class="rank-track"><div class="rank-fill" style="width:74%;background:var(--high)"></div></div><span class="num" style="text-align:right">248</span></div>
+            <div class="rank-row"><span>Webshell 上传</span><div class="rank-track"><div class="rank-fill" style="width:58%;background:var(--high)"></div></div><span class="num" style="text-align:right">196</span></div>
+            <div class="rank-row"><span>弱口令登录</span><div class="rank-track"><div class="rank-fill" style="width:46%;background:var(--med)"></div></div><span class="num" style="text-align:right">154</span></div>
+            <div class="rank-row"><span>端口扫描探测</span><div class="rank-track"><div class="rank-fill" style="width:38%;background:var(--low)"></div></div><span class="num" style="text-align:right">128</span></div>
+            <div class="rank-row"><span>C2 远控心跳</span><div class="rank-track"><div class="rank-fill" style="width:22%;background:var(--crit)"></div></div><span class="num" style="text-align:right">71</span></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">高频攻击源 IP · 威胁画像榜</div>
+                <div class="card-hint">点击 IP 直接跳至情报速查</div>
+              </div>
+            </div>
+            <table class="clean">
+              <thead><tr><th>攻击源 IP</th><th>告警数</th><th>情报命中</th><th></th></tr></thead>
+              <tbody>
+                <tr>
+                  <td class="mono">45.83.192.14</td>
+                  <td class="num">214</td>
+                  <td><span class="tag t-crit">Emotet C2</span></td>
+                  <td><button class="btn btn-sm" onclick="quickHuntIp('45.83.192.14')">画像</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">103.97.201.88</td>
+                  <td class="num">168</td>
+                  <td><span class="tag t-high">漏洞扫描器</span></td>
+                  <td><button class="btn btn-sm" onclick="quickHuntIp('103.97.201.88')">画像</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">185.220.101.7</td>
+                  <td class="num">131</td>
+                  <td><span class="tag t-crit">Tor 出口节点</span></td>
+                  <td><button class="btn btn-sm" onclick="quickHuntIp('185.220.101.7')">画像</button></td>
+                </tr>
+                <tr>
+                  <td class="mono">91.240.118.42</td>
+                  <td class="num">97</td>
+                  <td><span class="tag t-med">代理跳板</span></td>
+                  <td><button class="btn btn-sm" onclick="quickHuntIp('91.240.118.42')">画像</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">7×24 攻击活跃时段热力矩阵</div>
+                <div class="card-hint">识别夜间自动化爆破与定时回连特征（每格 2 小时）</div>
+              </div>
+            </div>
+            <div class="heatmap-grid" id="heatmapGrid"></div>
+            <div style="display:flex;justify-content:space-between;margin-top:8px;font-size:11px;color:var(--ink-3)">
+              <span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== Tab 3: 分析历史档案（双源融合，最多保留 7 天） ========== -->
+      <section id="tab-history" class="hidden">
+        <div class="filter-bar">
+          <input class="search-input" id="histSearch" placeholder="搜索事件/告警号、IP、客户名、工具名…" oninput="renderHistory()"/>
+          <button class="chip active" data-sev="all" onclick="setHistSev('all', this)">全部等级</button>
+          <button class="chip" data-sev="crit" onclick="setHistSev('crit', this)">严重</button>
+          <button class="chip" data-sev="high" onclick="setHistSev('high', this)">高危</button>
+          <button class="chip" data-sev="med" onclick="setHistSev('med', this)">中危</button>
+          <select class="select-box" id="histVerdict" onchange="renderHistory()">
+            <option value="all">全部定性结论</option>
+            <option value="threat">真实威胁（需处置）</option>
+            <option value="blocked">已拦截（观测级）</option>
+            <option value="fp">确认误报</option>
+          </select>
+          <select class="select-box" id="histSource" onchange="renderHistory()">
+            <option value="all">全部来源（本地 Agent + 平台报告）</option>
+            <option value="agent">本地 DSH Agent 研判记录</option>
+            <option value="platform">SODP 平台原生报告 (/analysis-reports)</option>
+          </select>
+          <span style="margin-left:auto;font-size:11.5px;color:var(--ink-3)">仅保留近 7 天记录</span>
+          <button class="btn btn-sm" onclick="showToast('已导出当前筛选的研判周报 Markdown 到剪贴板')">⇩ 导出交接周报</button>
+        </div>
+
+        <div id="historyContainer"></div>
+      </section>
+
+      <!-- ========== Tab 2: 待研判值班台（待处置告警队列） ========== -->
+      <section id="tab-queue" class="hidden">
+        <div class="filter-bar">
+          <input class="search-input" id="alarmQueueSearch" placeholder="搜索告警 ID (ALM-...)、威胁名、源/目的 IP、客户…" oninput="renderAlarmQueue()"/>
+          <button class="chip active" data-qsev="all" onclick="setQueueSev('all', this)">全部等级</button>
+          <button class="chip" data-qsev="crit" onclick="setQueueSev('crit', this)">严重</button>
+          <button class="chip" data-qsev="high" onclick="setQueueSev('high', this)">高危</button>
+          <button class="chip" data-qsev="med" onclick="setQueueSev('med', this)">中危</button>
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--ink-2);cursor:pointer;margin-left:4px">
+            <input type="checkbox" id="queueIocOnly" onchange="renderAlarmQueue()"/>
+            <span>仅看命中威胁情报</span>
+          </label>
+          <div style="margin-left:auto;display:flex;gap:8px">
+            <button class="btn btn-sm btn-primary" id="batchOneClickBtn" onclick="runBatchInlineTriage()">一键研判当前列表</button>
+            <button class="btn btn-sm" onclick="startTriageSession('批量研判今日待处置告警', '请调用 sodp_triage_pending_alarms 拉取今日未处置告警（disposition_status=pending），按威胁等级与聚合次数去重并富化公网源 IP 情报，给出优先处置清单')">对话式批量巡检 →</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <div>
+              <div class="card-title">今日待处置聚合告警队列（数据源：sodp_alarm_search · disposition_status=pending）</div>
+              <div class="card-hint">按「源 IP + 目的资产 + 威胁名称」聚合去重，自动并发富化公网攻击源威胁情报；单条点击直接调用 sodp_triage_alarm 溯源原始报文与规则</div>
+            </div>
+            <span class="tag t-info num" id="queueSummaryTag">待处置聚合组 6 组 · 原始告警 151 条</span>
+          </div>
+          <table class="clean">
+            <thead>
+              <tr>
+                <th>等级</th>
+                <th>告警 ID / 威胁名称</th>
+                <th>所属客户租户</th>
+                <th>攻击源 IP → 目的资产 IP</th>
+                <th>公网情报富化</th>
+                <th>聚合数 / 攻击结果</th>
+                <th>最新告警</th>
+                <th>快捷研判</th>
+              </tr>
+            </thead>
+            <tbody id="alarmQueueBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- ========== Tab 4: FQL 与情报速查 ========== -->
+      <section id="tab-hunting" class="hidden">
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">FQL 交互式猎庄检索（sodp_fql_query）</div>
+                <div class="card-hint">语法与桌面端告警/事件/日志检索完全一致，内置 sodp_fql_validate 校验</div>
+              </div>
+              <select class="select-box">
+                <option>datasource: alarm (聚合告警)</option>
+                <option>datasource: incident (安全事件)</option>
+                <option>datasource: event (原始日志)</option>
+              </select>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:10px">
+              <input class="form-field mono" id="fqlInput" style="margin-top:0" value='attacker_ip = "45.83.192.14" AND threat_level IN (1, 2)'/>
+              <button class="btn btn-primary" style="white-space:nowrap" onclick="showToast('FQL 语法校验通过，共命中 19 条跨租户记录')">执行检索</button>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+              <span style="font-size:11.5px;color:var(--ink-3)">快捷模板：</span>
+              <button class="chip" onclick="setFqlPreset(0)">攻击成功高危告警</button>
+              <button class="chip" onclick="setFqlPreset(1)">疑似 C2 远控外联</button>
+              <button class="chip" onclick="setFqlPreset(2)">高频横向爆破</button>
+            </div>
+            <table class="clean">
+              <thead><tr><th>时间</th><th>等级</th><th>告警名称</th><th>源 IP → 目的 IP</th><th>结果</th></tr></thead>
+              <tbody>
+                <tr><td class="num">18:41:09</td><td><span class="tag t-crit">严重</span></td><td>Emotet C2 HTTPS 心跳</td><td class="mono">10.20.3.11 → 45.83.192.14</td><td><span class="tag t-crit">企图/成功</span></td></tr>
+                <tr><td class="num">18:14:52</td><td><span class="tag t-crit">严重</span></td><td>Shiro RememberMe 反序列化</td><td class="mono">45.83.192.14 → 172.16.4.80</td><td><span class="tag t-high">尝试</span></td></tr>
+                <tr><td class="num">16:02:18</td><td><span class="tag t-high">高危</span></td><td>SMB 弱口令探测</td><td class="mono">45.83.192.14 → 172.16.4.12</td><td><span class="tag t-ok">已阻断</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">IOC 威胁情报 & 外部 IP 画像</div>
+                <div class="card-hint">聚合 sodp_intelligence_query + sodp_ip_profile</div>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;margin-bottom:12px">
+              <input class="form-field mono" id="iocInput" style="margin-top:0" value="45.83.192.14"/>
+              <button class="btn" style="white-space:nowrap" onclick="showToast('已完成情报与外部画像联合查询')">查询 IOC</button>
+            </div>
+            <div class="evidence-box">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+                <div>
+                  <span class="mono" style="font-size:15px;font-weight:700" id="iocDisplayIp">45.83.192.14</span>
+                  <span style="font-size:12px;color:var(--ink-3);margin-left:8px">AS49981 · 荷兰 阿姆斯特丹</span>
+                </div>
+                <span class="tag t-crit">恶意置信度 92%</span>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+                <span class="tag t-crit">Emotet C2</span>
+                <span class="tag t-high">僵尸网络主控</span>
+                <span class="tag t-med">开放端口: 443, 8080, 8443</span>
+              </div>
+              <div style="font-size:12px;color:var(--ink-2);line-height:1.6">
+                • <b>首次捕获：</b>2026-11-19 · <b>最近活跃：</b>2026-12-07 18:41<br>
+                • <b>平台命中：</b>近 7 天在本平台 2 个租户触发 214 次告警，关联未闭环事件 2 起。<br>
+                • <b>推荐处置：</b>出口防火墙双向封禁，并排查内网曾向该 IP 发起主动连接的全部资产。
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== Tab 5: 设备健康与连接设置 ========== -->
+      <section id="tab-config" class="hidden">
+        <!-- 顶部设备态势统计条 -->
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px">
+          <div class="kpi-card">
+            <div class="kpi-label"><span>纳管设备总数</span><span class="mono" style="font-size:11px;color:var(--ink-3)">sodp_device_list</span></div>
+            <div class="kpi-val num">42</div>
+            <div class="kpi-sub">覆盖 4 个托管客户租户</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>在线正常设备</span><span class="delta-good">85.7%</span></div>
+            <div class="kpi-val num" style="color:var(--ok)">36</div>
+            <div class="kpi-sub">流量探针 / 采集器心跳正常</div>
+          </div>
+          <div class="kpi-card" style="border-color:rgba(255,93,93,.45)">
+            <div class="kpi-label"><span>最近离线设备</span><span class="tag t-crit">需排查</span></div>
+            <div class="kpi-val num" style="color:var(--crit)">4</div>
+            <div class="kpi-sub">近 24h 内心跳中断设备</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-label"><span>高负载 / 采集延迟</span><span class="tag t-med">关注</span></div>
+            <div class="kpi-val num" style="color:var(--med)">2</div>
+            <div class="kpi-sub">CPU &gt; 85% 或吞吐突降</div>
+          </div>
+        </div>
+
+        <div class="grid-2" style="grid-template-columns:1.62fr 1fr;align-items:start">
+          <div style="display:flex;flex-direction:column;gap:14px">
+            <!-- 全量设备列表 (sodp_device_list) -->
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <div class="card-title">纳管设备资产列表（数据源：sodp_device_list · GET /devices）</div>
+                  <div class="card-hint">展示探针、采集器、防火墙与服务器资产的在线状态、资源水位与实时吞吐</div>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+                <input class="search-input" id="deviceSearch" style="min-width:200px" placeholder="搜索设备名、管理 IP、客户、型号…" oninput="renderDevices()"/>
+                <button class="chip active" data-dstat="all" onclick="setDeviceFilter('all', this)">全部 (9)</button>
+                <button class="chip" data-dstat="online" onclick="setDeviceFilter('online', this)">在线</button>
+                <button class="chip" data-dstat="offline" onclick="setDeviceFilter('offline', this)">离线</button>
+                <button class="chip" data-dstat="warn" onclick="setDeviceFilter('warn', this)">高负载/异常</button>
+              </div>
+              <table class="clean">
+                <thead>
+                  <tr>
+                    <th>状态</th>
+                    <th>设备名称 / ID</th>
+                    <th>类型 / 版本</th>
+                    <th>管理 IP</th>
+                    <th>所属客户</th>
+                    <th>负载 / 吞吐</th>
+                    <th>最后心跳</th>
+                  </tr>
+                </thead>
+                <tbody id="allDevicesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- 右侧：连接配置与安全护栏（对齐最新 client.js 字段） -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="card-title">插件连接与安全护栏配置（SODP-config）</div>
+                <div class="card-hint">密钥密文存储于 ~/.dsh/.credentials.yaml，前端与配置文件零明文</div>
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px">
+              <div>
+                <label style="font-size:12.5px;font-weight:600">平台域名 <span style="color:var(--ok);font-weight:400;margin-left:6px">已设置（凭据库）</span></label>
+                <input class="form-field" value="https://console.bigtong.cn"/>
+              </div>
+              <div>
+                <label style="font-size:12.5px;font-weight:600">API Key <span style="color:var(--ok);font-weight:400;margin-left:6px">已设置（掩码）</span></label>
+                <input class="form-field" type="password" placeholder="已存 SODP_API_KEY —— 留空保留已存密钥，输入新值可轮换"/>
+              </div>
+              <div>
+                <label style="font-size:12.5px;font-weight:600">写模式（writeMode）</label>
+                <select class="form-field">
+                  <option value="readonly">只读研判（写工具不暴露，默认）</option>
+                  <option value="confirm" selected>允许写操作（写工具仍需逐次确认）</option>
+                </select>
+              </div>
+              <div>
+                <label style="font-size:12.5px;font-weight:600">工具域裁剪（toolDomains）</label>
+                <select class="form-field">
+                  <option value="core">核心研判（告警 / 事件 / FQL / 情报）</option>
+                  <option value="full" selected>全部工具（含资产设备 / IDS 规则 / BI 报表）</option>
+                </select>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">
+                <input type="checkbox" checked/>
+                <span>开启「创建事件」工具（<code>sodp_incident_create</code>，仅 confirm 模式生效）</span>
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;cursor:pointer">
+                <input type="checkbox" checked/>
+                <span>自动将编排研判结论归档至本地历史库（数据最多保留 7 天，超期自动清理）</span>
+              </label>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+                <button class="btn btn-primary" onclick="showToast('配置已保存，凭据库与策略同步成功')">保存配置</button>
+                <button class="btn" onclick="showToast('连接正常：远端 52 个工具，当前策略暴露 52 个（142ms）')">测试连接</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- ==================== 视角 2：对话流富卡片 + 右侧实时研判画布 ==================== -->
+  <section class="chat-col hidden" id="viewCopilotChat">
+    <div class="chat-header">
+      <div style="display:flex;align-items:center;gap:8px">
+        <span class="dot dot-crit"></span>
+        <b id="copilotSessionTitle">ALM-20261207-0031 · 可疑 C2 外联深度研判</b>
+        <span class="tag t-dim">某省政务云</span>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-sm" onclick="switchSurface('workbench'); switchWbTab('history')">← 返回运营工作台</button>
+      </div>
+    </div>
+
+    <div class="chat-stream" id="chatStream">
+      <div class="msg-user" id="copilotUserPrompt">
+        帮我研判告警 ALM-20261207-0031（内网 10.20.3.11 访问 45.83.192.14），查清楚是不是误报，拉一下近 6 小时外联趋势图，并给出处置建议。
+      </div>
+
+      <div class="msg-agent">
+        <!-- 富工具卡片 1：sodp_intelligence_query (tool.call.toolview) -->
+        <div class="tool-card">
+          <div class="tool-card-head">
+            <span class="tag t-info">SODP 工具卡片</span>
+            <code style="color:var(--ink-1)">mcp__SODP__sodp_intelligence_query</code>
+            <span style="color:var(--ink-3)">ioc: 45.83.192.14 · 耗时 310ms</span>
+            <span class="tag t-crit" style="margin-left:auto">命中高危情报</span>
+          </div>
+          <div class="tool-card-body" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+            <div>
+              <b>45.83.192.14</b> 命中 <b>Emotet 僵尸网络 C2 主控节点</b>（置信度 <code>0.92</code>，近 7 天 3 个情报源交叉确认）。
+            </div>
+            <span class="tag t-dim">NL · AS49981</span>
+          </div>
+        </div>
+
+        <!-- 富工具卡片 2：对话内直接渲染迷你趋势图 (sodp_bi_query) -->
+        <div class="tool-card">
+          <div class="tool-card-head">
+            <span class="tag t-info">SODP 图表卡片</span>
+            <code style="color:var(--ink-1)">mcp__SODP__sodp_bi_query</code>
+            <span style="color:var(--ink-3)">10.20.3.11 → 45.83.192.14 近 2 小时会话频次</span>
+            <span style="margin-left:auto;color:var(--accent);font-size:11.5px">固定 300s 心跳特征</span>
+          </div>
+          <div class="tool-card-body">
+            <svg viewBox="0 0 480 82" width="100%">
+              <line x1="10" y1="66" x2="470" y2="66" stroke="var(--border)" stroke-width="1"/>
+              <!-- 规律脉冲柱 -->
+              <g fill="var(--crit)">
+                <rect x="26" y="22" width="12" height="44" rx="2"/>
+                <rect x="64" y="24" width="12" height="42" rx="2"/>
+                <rect x="102" y="20" width="12" height="46" rx="2"/>
+                <rect x="140" y="23" width="12" height="43" rx="2"/>
+                <rect x="178" y="22" width="12" height="44" rx="2"/>
+                <rect x="216" y="21" width="12" height="45" rx="2"/>
+                <rect x="254" y="24" width="12" height="42" rx="2"/>
+                <rect x="292" y="20" width="12" height="46" rx="2"/>
+                <rect x="330" y="22" width="12" height="44" rx="2"/>
+                <rect x="368" y="23" width="12" height="43" rx="2"/>
+                <rect x="406" y="19" width="12" height="47" rx="2"/>
+                <rect x="444" y="22" width="12" height="44" rx="2"/>
+              </g>
+              <text x="12" y="79" fill="var(--ink-3)" font-size="10">16:45</text>
+              <text x="225" y="79" fill="var(--ink-3)" font-size="10">每 5 分钟精准发起 1 次 TLS 会话（共 12 次）</text>
+              <text x="440" y="79" fill="var(--ink-3)" font-size="10">18:40</text>
+            </svg>
+          </div>
+        </div>
+
+        <div style="font-size:13.5px;line-height:1.68;padding:4px 2px">
+          <b>研判结论：确认为高置信度真实威胁（主机疑似失陷回连）。</b><br>
+          1. <b>流量特征：</b>内网主机 <code>10.20.3.11</code> 每隔 298~302 秒向 <code>45.83.192.14:443</code> 发起定长加密心跳，非人工浏览流量。<br>
+          2. <b>资产核查：</b>通过 <code>sodp_device_list</code> 查明该 IP 为「政务文件交换前置机」，正常业务不应访问境外 IP。<br>
+          3. <b>后续动作：</b>已在右侧「案件卷宗」整理好证据链与回写草稿，确认后我可立即调用 <code>sodp_incident_append_narrative</code> 回写平台。
+        </div>
+      </div>
+    </div>
+
+    <div class="chat-input-bar">
+      <input class="form-field" style="margin-top:0" placeholder="继续追问 Agent，例如：排查 10.20.3.11 近 24 小时是否对内网 445/22 端口发起过横向连接…"/>
+      <button class="btn btn-primary" onclick="showToast('已发送追问指令给 Agent')">发送</button>
+    </div>
+  </section>
+
+  <!-- 右侧实时案件卷宗画布 (dsh-client-ui-sidebar-right) -->
+  <aside class="dsh-rightbar hidden" id="viewRightbar">
+    <div class="rb-tabbar">
+      <button class="rb-chip active">案件卷宗 · ALM-0031</button>
+      <button class="rb-chip" onclick="showToast('可切换查看原始报文 JSON 与关联资产详情')">原始报文 (12)</button>
+      <span style="margin-left:auto;font-size:11.5px;color:var(--ink-3)">右侧停靠画布</span>
+    </div>
+
+    <div class="rb-body">
+      <div class="evidence-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span class="tag t-crit">严重 · 真实失陷威胁</span>
+          <span style="font-size:11.5px;color:var(--ink-3)">已自动归档本地历史</span>
+        </div>
+        <div style="font-weight:650;font-size:14px;margin-bottom:8px">政务前置机周期性 Emotet C2 外联</div>
+        <div class="attack-chain">
+          <div class="chain-node"><b>受害主机</b><br><span class="mono">10.20.3.11</span></div>
+          <span class="chain-arrow">── TLS 300s 心跳 ──▶</span>
+          <div class="chain-node" style="border-color:rgba(255,93,93,.45)"><b>C2 主控</b><br><span class="mono">45.83.192.14</span></div>
+        </div>
+      </div>
+
+      <div class="evidence-box">
+        <h4>收集到的关键证据链</h4>
+        <div style="display:flex;flex-direction:column;gap:6px;color:var(--ink-2)">
+          <div>1. <code>sodp_alarm_detail</code>：聚合 12 次外联，JA3 指纹异常</div>
+          <div>2. <code>sodp_intelligence_query</code>：命中 Emotet C2（0.92）</div>
+          <div>3. <code>sodp_device_list</code>：定级二级重要资产（文件前置机）</div>
+          <div>4. <code>sodp_knowledge_recommendations</code>：匹配《失陷主机应急 SOP v3》</div>
+        </div>
+      </div>
+
+      <div class="evidence-box" style="border-color:var(--accent-border)">
+        <h4>待确认回写 SODP 平台操作（Write-back 预览）</h4>
+        <p style="color:var(--ink-2);margin-bottom:10px">
+          拟调用 <code>sodp_incident_append_narrative</code>（类型：<code>conclusion</code>）与等级变更审核：
+        </p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-sm btn-primary" onclick="openWritebackModal('ALM-20261207-0031')">审阅并回写事件叙事</button>
+          <button class="btn btn-sm" onclick="showToast('已生成标准化应急处置单 Markdown')">生成处置单</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+</div>
+
+<!-- 写操作安全确认弹窗 (遵循 sodp-agent-tools 写操作确认规范) -->
+<div class="modal-mask" id="writebackModal">
+  <div class="modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <h3 style="font-size:15.5px">确认回写 SODP 平台（写操作审计确认）</h3>
+      <span class="tag t-high">Write-Capable Tool</span>
+    </div>
+    <p style="font-size:12.5px;color:var(--ink-2)">
+      即将通过 MCP 调用 <code>sodp_incident_append_narrative</code> 将研判结论同步至平台对应事件单，请核对目标与内容：
+    </p>
+    <div class="diff-block">
+      <div><b>目标对象：</b><span class="mono" id="modalTargetId">ALM-20261207-0031 (关联事件 INC-8830)</span> · 客户：某省政务云</div>
+      <div><b>叙事类型：</b><code>narrative_type = "conclusion"</code>（研判结论与处置建议）</div>
+      <hr style="border:none;border-top:1px solid var(--border);margin:8px 0"/>
+      <div class="diff-old">- 原状态：待研判 (未填写结论纪要)</div>
+      <div class="diff-add">+ 新增纪要：[AI 辅助研判确认] 内网前置机 10.20.3.11 存在对 Emotet C2 (45.83.192.14:443) 的 300s 周期心跳外联，判定为高置信失陷风险。建议立即执行终端网络隔离并在边界防火墙封禁目标 IP。</div>
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:12px">
+      <button class="btn" onclick="closeWritebackModal()">取消</button>
+      <button class="btn btn-primary" onclick="confirmWriteback()">确认执行回写</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // ===== 模拟研判历史数据（含本地 Agent 归档 + 平台原生报告） =====
+  const HISTORY_DATA = [
+    {
+      id: 'ALM-20261207-0031',
+      time: '12-07 18:42',
+      sev: 'crit',
+      sevLabel: '严重',
+      verdict: 'threat',
+      verdictLabel: '真实威胁 · 需隔离',
+      source: 'agent',
+      sourceLabel: '本地 Agent 研判',
+      writtenBack: false,
+      tenant: '某省政务云',
+      title: 'ALM-20261207-0031 · 政务前置机可疑 C2 周期外联',
+      summary: '内网主机 10.20.3.11 在 2 小时内向 45.83.192.14:443 发起 12 次周期性 HTTPS 外联，间隔固定 300s；情报确认目标属于 Emotet 僵尸网络主控。',
+      attacker: '10.20.3.11 (失陷前置机)',
+      victim: '45.83.192.14:443 (Emotet C2)',
+      tools: ['sodp_alarm_detail (180ms)', 'sodp_intelligence_query (310ms)', 'sodp_bi_query (240ms)', 'sodp_device_list (120ms)'],
+      evidence: '1. 流量间隔 298~302s，严格符合自动化 Beacon 心跳；\n2. 45.83.192.14 恶意置信度 0.92，近 7 天多平台命中；\n3. 资产归属二级核心前置机，无境外访问白名单。',
+      advice: '① 立即在 EDR 隔离 10.20.3.11；② 边界防火墙封禁 45.83.192.14；③ 检索同网段 445/22 端口是否存在横向扩散。',
+      expanded: true
+    },
+    {
+      id: 'INC-8823',
+      time: '12-07 17:15',
+      sev: 'high',
+      sevLabel: '高危',
+      verdict: 'blocked',
+      verdictLabel: '已拦截 · 观测级',
+      source: 'agent',
+      sourceLabel: '本地 Agent 研判',
+      writtenBack: true,
+      tenant: '某市医保平台',
+      title: 'INC-8823 · /api/patient/list 接口批量 SQL 注入攻击',
+      summary: '来自 103.97.201.88 的 46 次 Union/报错注入请求全部被 WAF 阻断（attack_outcome=reject，HTTP 403），响应体无敏感字段回显。',
+      attacker: '103.97.201.88 (扫描器)',
+      victim: '医保门户 API (WAF 已阻断)',
+      tools: ['sodp_incident_detail (140ms)', 'sodp_incident_alarms (220ms)', 'sodp_alarm_raw_event (195ms)'],
+      evidence: '1. 46 条关联告警均为自动化 sqlmap 指纹；\n2. WAF 规则 SID-40291 100% 阻断，后端数据库无慢查询与异常报错。',
+      advice: '维持现有 WAF 阻断策略，攻击源 IP 已自动加入威胁观察列表，无需升级应急响应。',
+      expanded: false
+    },
+    {
+      id: 'RPT-20261207-W49',
+      time: '12-07 16:00',
+      sev: 'med',
+      sevLabel: '平台周报',
+      verdict: 'blocked',
+      verdictLabel: '周期运营报告',
+      source: 'platform',
+      sourceLabel: 'SODP 平台报告',
+      writtenBack: true,
+      tenant: '全租户汇总',
+      title: 'RPT-W49 · 第 49 周实战化安全运营态势分析周报',
+      summary: '同步自平台 /analysis-reports：本周共收敛原始日志 31.2 万条，聚合告警 1,284 条，处置闭环率 86%，高危漏洞利用集中在 Shiro 与政务 OA 组件。',
+      attacker: '外网扫描与僵尸网络集群',
+      victim: '4 个托管客户公网暴露面',
+      tools: ['sodp_report_list', 'sodp_report_text'],
+      evidence: '平台自动生成周报 Markdown 原文，已与本地 Agent 64 份微观研判结论完成交叉核对。',
+      advice: '建议下周重点推进某市城投集团 OA 组件补丁修复与城投 EDR 采集器恢复。',
+      expanded: false
+    },
+    {
+      id: 'ALM-20261207-0112',
+      time: '12-07 15:03',
+      sev: 'med',
+      sevLabel: '中危',
+      verdict: 'fp',
+      verdictLabel: '确认误报',
+      source: 'agent',
+      sourceLabel: '本地 Agent 研判',
+      writtenBack: true,
+      tenant: '某集团门户',
+      title: 'ALM-20261207-0112 · 静态资源 CDN 回源触发目录遍历规则',
+      summary: '请求路径 /static/v2/../fonts/inter.woff2 来自集团自建 CDN 边缘回源节点 IP 段，属前端构建相对路径规范化，非恶意读取系统文件。',
+      attacker: '集团 CDN 回源节点',
+      victim: '门户静态资源集群',
+      tools: ['sodp_alarm_detail (130ms)', 'sodp_alarm_raw_event (160ms)', 'sodp_rules_history (150ms)'],
+      evidence: '1. 源 IP 属于客户备案 CDN 回源段；\n2. 请求仅访问公开字体与样式资源，HTTP 200 返回正常静态文件。',
+      advice: '已标记误报；建议对规则 SID-10882 针对 CDN 回源段配置精确例外白名单。',
+      expanded: false
+    },
+    {
+      id: 'ALM-20261206-0877',
+      time: '12-06 22:48',
+      sev: 'low',
+      sevLabel: '低危',
+      verdict: 'fp',
+      verdictLabel: '互联网背景噪音',
+      source: 'agent',
+      sourceLabel: '本地 Agent 研判',
+      writtenBack: false,
+      tenant: '某省政务云',
+      title: 'ALM-20261206-0877 · 夜间公网段批量 TCP 端口扫描探测',
+      summary: '针对 DMZ 区 3 个公网段的 SYN 扫描共 89 条事件，均命中高交互蜜罐诱捕端口，未触达真实生产业务主机。',
+      attacker: '91.240.118.42',
+      victim: 'DMZ 蜜罐诱捕节点',
+      tools: ['sodp_fql_query (260ms)', 'sodp_ip_profile (210ms)'],
+      evidence: '全部流量由边界蜜罐吸收，生产网段无任何连接建立记录。',
+      advice: '常规互联网扫描噪音，保留情报画像记录即可。',
+      expanded: false
+    }
+  ];
+
+  let currentSevFilter = 'all';
+  let activeWritebackId = null;
+
+  function renderHistory() {
+    const kw = (document.getElementById('histSearch').value || '').trim().toLowerCase();
+    const verdict = document.getElementById('histVerdict').value;
+    const source = document.getElementById('histSource').value;
+    const box = document.getElementById('historyContainer');
+
+    const filtered = HISTORY_DATA.filter(item => {
+      if (currentSevFilter !== 'all' && item.sev !== currentSevFilter) return false;
+      if (verdict !== 'all' && item.verdict !== verdict) return false;
+      if (source !== 'all' && item.source !== source) return false;
+      if (kw && !(item.title + item.summary + item.tenant + item.tools.join(' ')).toLowerCase().includes(kw)) return false;
+      return true;
+    });
+
+    document.getElementById('histCountPill').textContent = String(filtered.length);
+
+    if (filtered.length === 0) {
+      box.innerHTML = '<div class="card" style="text-align:center;color:var(--ink-3);padding:34px">当前筛选条件下暂无匹配的研判历史记录</div>';
+      return;
+    }
+
+    box.innerHTML = filtered.map(item => {
+      const verdictTagClass = item.verdict === 'threat' ? 't-crit' : item.verdict === 'fp' ? 't-ok' : 't-info';
+      const wbBadge = item.writtenBack
+        ? '<span class="tag t-ok">✓ 已回写平台</span>'
+        : '<span class="tag t-med">待回写确认</span>';
+      return `
+        <div class="hist-card ${item.expanded ? 'expanded' : ''}" id="card-${item.id}">
+          <div class="hist-head" onclick="toggleCard('${item.id}')">
+            <span class="hist-time num">${item.time}</span>
+            <span class="tag t-${item.sev}">${item.sevLabel}</span>
+            <span class="hist-title">${item.title}</span>
+            <span class="hist-tenant">· ${item.tenant}</span>
+            <div class="hist-head-right">
+              <span class="tag ${verdictTagClass}">${item.verdictLabel}</span>
+              ${wbBadge}
+            </div>
+          </div>
+          <div class="hist-summary">${item.summary}</div>
+          <div class="hist-meta-row">
+            <span>来源：<b>${item.sourceLabel}</b></span>
+            <span>· 调用链：</span>
+            ${item.tools.map(t => `<code class="tool-chip">${t}</code>`).join('')}
+          </div>
+          <div class="hist-detail">
+            <div class="attack-chain">
+              <span style="color:var(--ink-3)">研判链路：</span>
+              <span class="chain-node mono">${item.attacker}</span>
+              <span class="chain-arrow">──▶</span>
+              <span class="chain-node mono">${item.victim}</span>
+            </div>
+            <div class="detail-cols">
+              <div class="evidence-box">
+                <h4>核心证据链摘要</h4>
+                <pre style="white-space:pre-wrap;font-size:12px;color:var(--ink-2)">${item.evidence}</pre>
+              </div>
+              <div class="evidence-box">
+                <h4>处置建议与后续动作</h4>
+                <p style="color:var(--ink-2);line-height:1.6">${item.advice}</p>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-sm btn-primary" onclick="openCaseInCopilot('${item.id}')">跳转原对话会话与右侧画布 →</button>
+              ${!item.writtenBack ? `<button class="btn btn-sm" onclick="openWritebackModal('${item.id}')">回写事件叙事到 SODP</button>` : ''}
+              <button class="btn btn-sm" onclick="showToast('已按最新 24h 时间窗重新发起同源复查')">二次复查</button>
+              <button class="btn btn-sm" onclick="showToast('已复制单案 Markdown 研判报告')">复制报告</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function toggleCard(id) {
+    const target = HISTORY_DATA.find(x => x.id === id);
+    if (target) {
+      target.expanded = !target.expanded;
+      renderHistory();
+    }
+  }
+
+  function setHistSev(sev, btn) {
+    currentSevFilter = sev;
+    document.querySelectorAll('[data-sev]').forEach(el => el.classList.remove('active'));
+    btn.classList.add('active');
+    renderHistory();
+  }
+
+  // ===== 渲染 7x24 热力图 =====
+  function renderHeatmap() {
+    const days = ['周一','周二','周三','周四','周五','周六','周日'];
+    const grid = document.getElementById('heatmapGrid');
+    const weights = [
+      [3,4,2,1,1,2,3,4,4,3,2,3],
+      [4,5,2,1,2,2,3,3,4,2,2,4],
+      [5,5,3,1,1,2,4,5,4,3,3,4],
+      [3,4,2,1,1,2,2,3,3,2,2,3],
+      [4,5,3,2,1,2,3,4,5,4,3,5],
+      [5,5,4,2,1,1,2,2,2,3,4,5],
+      [4,5,3,2,1,1,2,3,3,3,4,4]
+    ];
+    const colors = [
+      'var(--bg-card-alt)',
+      'rgba(77,163,255,0.18)',
+      'rgba(77,163,255,0.36)',
+      'rgba(255,154,61,0.45)',
+      'rgba(255,93,93,0.62)',
+      'rgba(255,93,93,0.88)'
+    ];
+    let html = '';
+    days.forEach((d, r) => {
+      html += `<span>${d}</span>`;
+      weights[r].forEach((w, c) => {
+        const hour = `${String(c * 2).padStart(2, '0')}:00~${String(c * 2 + 2).padStart(2, '0')}:00`;
+        html += `<div class="hm-cell" style="background:${colors[w]}" title="${d} ${hour} · 告警活跃度 L${w}" onclick="showToast('${d} ${hour}：检测到凌晨自动化扫描与爆破高峰')"></div>`;
+      });
+    });
+    grid.innerHTML = html;
+  }
+
+  // ===== 视角与 Tab 切换 =====
+  function switchSurface(surface) {
+    const frame = document.getElementById('appFrame');
+    const wb = document.getElementById('viewWorkbench');
+    const chat = document.getElementById('viewCopilotChat');
+    const rb = document.getElementById('viewRightbar');
+    const navWb = document.getElementById('navWorkbench');
+
+    document.querySelectorAll('#surfaceSwitcher button').forEach(b => {
+      b.classList.toggle('active', b.dataset.surface === surface);
+    });
+
+    if (surface === 'workbench') {
+      frame.classList.remove('with-rightbar');
+      wb.classList.remove('hidden');
+      chat.classList.add('hidden');
+      rb.classList.add('hidden');
+      navWb.classList.add('active');
+      document.querySelectorAll('.session-item').forEach(s => s.classList.remove('active'));
+    } else {
+      frame.classList.add('with-rightbar');
+      wb.classList.add('hidden');
+      chat.classList.remove('hidden');
+      rb.classList.remove('hidden');
+      navWb.classList.remove('active');
+    }
+  }
+
+  function switchWbTab(tabId) {
+    document.querySelectorAll('#wbTabs .wb-tab').forEach(b => {
+      b.classList.toggle('active', b.dataset.tab === tabId);
+    });
+    ['overview', 'history', 'queue', 'hunting', 'config'].forEach(id => {
+      const el = document.getElementById('tab-' + id);
+      if (el) el.classList.toggle('hidden', id !== tabId);
+    });
+    const navWb = document.getElementById('navWorkbench');
+    const navConfig = document.getElementById('navConfig');
+    if (navWb && navConfig) {
+      navConfig.classList.toggle('active', tabId === 'config');
+      navWb.classList.toggle('active', tabId !== 'config');
+    }
+  }
+
+  document.querySelectorAll('#wbTabs .wb-tab').forEach(btn => {
+    btn.addEventListener('click', () => switchWbTab(btn.dataset.tab));
+  });
+  document.querySelectorAll('#surfaceSwitcher button').forEach(btn => {
+    btn.addEventListener('click', () => switchSurface(btn.dataset.surface));
+  });
+
+  const FQL_PRESETS = [
+    'attack_outcome = "success" AND threat_level <= 2',
+    'alarm_type LIKE "%C2%" OR alarm_type LIKE "%远控%"',
+    'dst_port IN (445, 3389, 22) AND count > 50'
+  ];
+  function setFqlPreset(idx) {
+    document.getElementById('fqlInput').value = FQL_PRESETS[idx] || '';
+  }
+
+  // ===== 业务联动动作 =====
+  function quickHuntIp(ip) {
+    switchWbTab('hunting');
+    document.getElementById('iocInput').value = ip;
+    document.getElementById('iocDisplayIp').textContent = ip;
+    document.getElementById('fqlInput').value = `attacker_ip = "${ip}" OR dst_ip = "${ip}"`;
+    showToast(`已填入 ${ip} 的 FQL 查询与威胁画像`);
+  }
+
+  function openCaseInCopilot(caseId) {
+    switchSurface('copilot');
+    document.getElementById('copilotSessionTitle').textContent = `${caseId} · 案件对话与实时卷宗`;
+    showToast(`已定位至会话 ${caseId} 并展开右侧案件卷宗画布`);
+  }
+
+  function startTriageSession(title, prompt) {
+    switchSurface('copilot');
+    document.getElementById('copilotSessionTitle').textContent = title;
+    document.getElementById('copilotUserPrompt').textContent = prompt;
+    showToast('已拉起新 DSH 会话并自动注入 SODP 研判上下文');
+  }
+
+  function updateKpiRange(range) {
+    const map = {
+      '24h': { a: '198', p: '12', c: '2', cov: '89.0%', fp: '65.4%', m: '38s' },
+      '7d':  { a: '1,284', p: '37', c: '4', cov: '84.6%', fp: '61.2%', m: '42s' }
+    }[range];
+    document.getElementById('kpi-alarms').textContent = map.a;
+    document.getElementById('kpi-pending').textContent = map.p;
+    document.getElementById('kpi-crit').textContent = map.c;
+    document.getElementById('kpi-ai-cov').textContent = map.cov;
+    document.getElementById('kpi-fp').textContent = map.fp;
+    document.getElementById('kpi-mttr').textContent = map.m;
+  }
+
+  // ===== 写操作确认弹窗 =====
+  function openWritebackModal(targetId) {
+    activeWritebackId = targetId;
+    document.getElementById('modalTargetId').textContent = targetId;
+    document.getElementById('writebackModal').classList.add('open');
+  }
+  function closeWritebackModal() {
+    document.getElementById('writebackModal').classList.remove('open');
+  }
+  function confirmWriteback() {
+    const item = HISTORY_DATA.find(x => x.id === activeWritebackId);
+    if (item) item.writtenBack = true;
+    closeWritebackModal();
+    renderHistory();
+    showToast(`已通过 sodp_incident_append_narrative 成功回写 ${activeWritebackId}`);
+  }
+
+  // ===== 主题切换与 Toast =====
+  document.getElementById('themeToggle').addEventListener('click', () => {
+    const html = document.documentElement;
+    html.dataset.theme = html.dataset.theme === 'dark' ? 'light' : 'dark';
+  });
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
+  }
+
+  // ===== 待研判聚合告警数据（对齐 sodp_triage_pending_alarms 聚合结构） =====
+  const PENDING_ALARMS = [
+    {
+      alarmId: 'ALM-20261207-0049',
+      sev: 'crit',
+      sevLabel: '严重',
+      threatName: 'Linux 疑似反弹 Shell 异常外联',
+      ruleSid: 'SID-209412',
+      tenant: '某省政务云',
+      srcIp: '10.20.8.19',
+      dstIp: '185.220.101.7:4444',
+      iocIp: '185.220.101.7',
+      iocHit: true,
+      iocTag: 'Tor 出口 / 远控节点',
+      count: 14,
+      outcome: '企图/成功',
+      outcomeClass: 't-crit',
+      lastSeen: '6 分钟前',
+      aiVerdict: '高置信真实威胁',
+      aiVerdictClass: 't-crit',
+      aiSummary: '原始流量含 /bin/bash -i 交互重定向特征，目标 185.220.101.7:4444 命中 Tor/远控基础设施，主机 10.20.8.19 存在失陷风险。',
+      aiAdvice: '立即隔离 10.20.8.19 并封禁 185.220.101.7，升级为严重安全事件跟进。'
+    },
+    {
+      alarmId: 'ALM-20261207-0044',
+      sev: 'crit',
+      sevLabel: '严重',
+      threatName: 'Apache Shiro RememberMe 反序列化攻击',
+      ruleSid: 'SID-104820',
+      tenant: '某市城投集团',
+      srcIp: '45.83.192.14',
+      dstIp: '172.16.4.80:8080',
+      iocIp: '45.83.192.14',
+      iocHit: true,
+      iocTag: 'Emotet C2 (0.92)',
+      count: 6,
+      outcome: '尝试执行',
+      outcomeClass: 't-high',
+      lastSeen: '19 分钟前',
+      aiVerdict: '高危漏洞利用尝试',
+      aiVerdictClass: 't-high',
+      aiSummary: 'Cookie rememberMe 携带 CommonsBeanutils 链载荷，响应头未见 deleteMe 回显且目标主机随后无异常外联，暂未执行成功但风险极高。',
+      aiAdvice: '封禁源 IP 45.83.192.14，通知城投集团核查 OA 系统 Shiro 密钥是否仍为默认密钥。'
+    },
+    {
+      alarmId: 'ALM-20261207-0038',
+      sev: 'high',
+      sevLabel: '高危',
+      threatName: '内网 SMB 445 端口横向密码喷洒',
+      ruleSid: 'SID-301105',
+      tenant: '某三甲医院',
+      srcIp: '192.168.12.44',
+      dstIp: '192.168.1.10:445',
+      iocIp: '',
+      iocHit: false,
+      iocTag: '内网东西向流量',
+      count: 83,
+      outcome: '高频尝试',
+      outcomeClass: 't-high',
+      lastSeen: '34 分钟前',
+      aiVerdict: '内网横向移动风险',
+      aiVerdictClass: 't-crit',
+      aiSummary: '83 次 STATUS_LOGON_FAILURE 后出现 1 次管理员账户会话建立记录，源终端 192.168.12.44 疑似存在内网爆破工具活动。',
+      aiAdvice: '定位 192.168.12.44 终端使用人并下发杀毒扫描，临时重置被喷洒命中账号口令。'
+    },
+    {
+      alarmId: 'ALM-20261207-0035',
+      sev: 'high',
+      sevLabel: '高危',
+      threatName: 'JSP Webshell 哥斯拉特征上传告警',
+      ruleSid: 'SID-108931',
+      tenant: '某高校信息中心',
+      srcIp: '91.240.118.42',
+      dstIp: '10.10.5.22:443',
+      iocIp: '91.240.118.42',
+      iocHit: true,
+      iocTag: '恶意代理跳板',
+      count: 3,
+      outcome: 'HTTP 200 待核实',
+      outcomeClass: 't-crit',
+      lastSeen: '52 分钟前',
+      aiVerdict: '真实威胁 · 疑似落盘',
+      aiVerdictClass: 't-crit',
+      aiSummary: '上传接口返回 HTTP 200 且响应 JSON 含可访问文件路径 /upload/202612/atext.jsp，随后检测到一次加密 POST 握手。',
+      aiAdvice: '立即上机清理 /upload/202612/atext.jsp，修补上传后缀白名单校验并封禁 91.240.118.42。'
+    },
+    {
+      alarmId: 'ALM-20261207-0029',
+      sev: 'med',
+      sevLabel: '中危',
+      threatName: 'Spring Boot Actuator 未授权敏感端点探测',
+      ruleSid: 'SID-402118',
+      tenant: '某市医保平台',
+      srcIp: '103.97.201.88',
+      dstIp: '10.68.2.15:8081',
+      iocIp: '103.97.201.88',
+      iocHit: true,
+      iocTag: '已知漏洞扫描器',
+      count: 29,
+      outcome: 'WAF 已阻断',
+      outcomeClass: 't-ok',
+      lastSeen: '1 小时前',
+      aiVerdict: '已阻断（观测级）',
+      aiVerdictClass: 't-ok',
+      aiSummary: '对 /actuator/env 与 /heapdump 的 29 次请求全部返回 HTTP 403，WAF 规则全量拦截，无敏感配置泄露。',
+      aiAdvice: '无需人工应急介入，可批量标记为已拦截观测。'
+    },
+    {
+      alarmId: 'ALM-20261207-0021',
+      sev: 'med',
+      sevLabel: '中危',
+      threatName: '异常 DNS TXT 隧道长域名查询',
+      ruleSid: 'SID-500219',
+      tenant: '某省政务云',
+      srcIp: '10.20.14.67',
+      dstIp: '8.8.8.8:53',
+      iocIp: '',
+      iocHit: false,
+      iocTag: '待查外联域名',
+      count: 16,
+      outcome: '可疑外发',
+      outcomeClass: 't-med',
+      lastSeen: '1 小时 25 分前',
+      aiVerdict: '疑似杀软云查杀误报',
+      aiVerdictClass: 't-info',
+      aiSummary: '解码查询子域名后缀属于已知终端安全软件云信誉哈希查询域名，非恶意 DNS 隐蔽隧道。',
+      aiAdvice: '建议核实主机杀软客户端版本后标记误报，并将该安全厂商域名加入规则白名单。'
+    }
+  ];
+
+  // ===== 纳管设备列表数据（对齐 sodp_device_list，含最近离线时间） =====
+  const DEVICES_DATA = [
+    {
+      id: 'DEV-NDR-02',
+      name: '政务云-DMZ流量探针-02',
+      type: 'NDR 全流量探针 · v4.8.2',
+      ip: '10.20.0.22',
+      tenant: '某省政务云',
+      status: 'offline',
+      statusLabel: '离线',
+      lastHeartbeat: '19:14 掉线',
+      offlineDuration: '已离线 18 分钟',
+      impact: 'DMZ 区南北向镜像流量暂停告警产出',
+      metrics: '断联前 CPU 41%'
+    },
+    {
+      id: 'DEV-LOG-05',
+      name: '城投集团-前置日志采集器',
+      type: 'Syslog/Agent 采集节点 · v4.8.0',
+      ip: '172.16.0.15',
+      tenant: '某市城投集团',
+      status: 'offline',
+      statusLabel: '离线',
+      lastHeartbeat: '18:39 掉线',
+      offlineDuration: '已离线 53 分钟',
+      impact: '关联 3 个 EDR 与 OA 日志源停止入库',
+      metrics: '断联前 EPS 860/s'
+    },
+    {
+      id: 'DEV-IDS-09',
+      name: '三甲医院-核心交换机旁路探针',
+      type: 'IDS 入侵检测探针 · v4.7.9',
+      ip: '192.168.254.9',
+      tenant: '某三甲医院',
+      status: 'offline',
+      statusLabel: '离线',
+      lastHeartbeat: '17:05 掉线',
+      offlineDuration: '已离线 2 小时 27 分',
+      impact: '内网 HIS 区东西向流量检测中断',
+      metrics: '疑似机房网络割接'
+    },
+    {
+      id: 'DEV-WAF-03',
+      name: '高校信息中心-WAF联动代理',
+      type: '封禁联动网关 · v2.3.1',
+      ip: '10.10.0.8',
+      tenant: '某高校信息中心',
+      status: 'offline',
+      statusLabel: '离线',
+      lastHeartbeat: '13:48 掉线',
+      offlineDuration: '已离线 5 小时 44 分',
+      impact: '自动封禁下发队列积压 4 条',
+      metrics: 'API 证书待续期'
+    },
+    {
+      id: 'DEV-NDR-01',
+      name: '政务云-互联网出口主探针-01',
+      type: 'NDR 全流量探针 · v4.8.2',
+      ip: '10.20.0.21',
+      tenant: '某省政务云',
+      status: 'online',
+      statusLabel: '在线',
+      lastHeartbeat: '4 秒前',
+      offlineDuration: '',
+      impact: '',
+      metrics: 'CPU 48% · 3.8 Gbps'
+    },
+    {
+      id: 'DEV-NDR-04',
+      name: '医保平台-核心业务区探针',
+      type: 'NDR 全流量探针 · v4.8.2',
+      ip: '10.68.0.11',
+      tenant: '某市医保平台',
+      status: 'warn',
+      statusLabel: '高负载',
+      lastHeartbeat: '6 秒前',
+      offlineDuration: '',
+      impact: '',
+      metrics: 'CPU 89% · 丢包率 0.4%'
+    },
+    {
+      id: 'DEV-LOG-01',
+      name: '政务云-统一日志中心节点',
+      type: '数据中心解析节点 · v4.8.2',
+      ip: '10.20.0.30',
+      tenant: '某省政务云',
+      status: 'online',
+      statusLabel: '在线',
+      lastHeartbeat: '2 秒前',
+      offlineDuration: '',
+      impact: '',
+      metrics: 'CPU 36% · EPS 4,120/s'
+    },
+    {
+      id: 'DEV-HONEY-01',
+      name: '集团门户-高交互诱捕蜜罐节点',
+      type: '欺骗防御探针 · v3.5.0',
+      ip: '10.88.1.50',
+      tenant: '某集团门户',
+      status: 'online',
+      statusLabel: '在线',
+      lastHeartbeat: '9 秒前',
+      offlineDuration: '',
+      impact: '',
+      metrics: 'CPU 22% · 今日捕获 89 次'
+    },
+    {
+      id: 'DEV-LOG-08',
+      name: '医保平台-数据库审计采集器',
+      type: 'DB 审计探针 · v4.8.1',
+      ip: '10.68.0.19',
+      tenant: '某市医保平台',
+      status: 'warn',
+      statusLabel: '延迟偏高',
+      lastHeartbeat: '41 秒前',
+      offlineDuration: '',
+      impact: '',
+      metrics: '队列积压 1.2w 条'
+    }
+  ];
+
+  let currentQueueSev = 'all';
+  let currentDeviceFilter = 'all';
+
+  function renderAlarmQueue() {
+    const kw = (document.getElementById('alarmQueueSearch')?.value || '').trim().toLowerCase();
+    const iocOnly = document.getElementById('queueIocOnly')?.checked === true;
+    const tbody = document.getElementById('alarmQueueBody');
+
+    const rows = PENDING_ALARMS.filter(a => {
+      if (currentQueueSev !== 'all' && a.sev !== currentQueueSev) return false;
+      if (iocOnly && !a.iocHit) return false;
+      if (kw && !(a.alarmId + a.threatName + a.tenant + a.srcIp + a.dstIp + a.iocTag).toLowerCase().includes(kw)) return false;
+      return true;
+    });
+
+    const totalRaw = rows.reduce((s, r) => s + r.count, 0);
+    document.getElementById('queueCountPill').textContent = String(PENDING_ALARMS.length);
+    document.getElementById('pendingBadge').textContent = String(PENDING_ALARMS.length);
+    document.getElementById('queueSummaryTag').textContent = `待处置聚合组 ${rows.length} 组 · 合并原始告警 ${totalRaw} 条`;
+
+    if (rows.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--ink-3);padding:24px">当前筛选条件下暂无待处置告警</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = rows.map(a => {
+      const state = a.triageState || 'idle'; // idle | running | done
+      const actionBtn = state === 'running'
+        ? `<button class="btn btn-sm" disabled>研判中…</button>`
+        : state === 'done'
+          ? `<button class="btn btn-sm" onclick="toggleInlineTriage('${a.alarmId}')">${a.inlineOpen ? '收起结论' : '查看结论'}</button>`
+          : `<button class="btn btn-sm btn-primary" onclick="runOneClickTriage('${a.alarmId}')">一键研判</button>`;
+
+      const mainRow = `
+        <tr>
+          <td><span class="tag t-${a.sev}">${a.sevLabel}</span></td>
+          <td>
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+              <span><b>${a.alarmId}</b> · ${a.threatName}</span>
+              ${state === 'done' ? `<span class="tag ${a.aiVerdictClass}">AI: ${a.aiVerdict}</span>` : ''}
+            </div>
+            <div style="font-size:11px;color:var(--ink-3)" class="mono">${a.ruleSid}</div>
+          </td>
+          <td>${a.tenant}</td>
+          <td class="mono">${a.srcIp} → ${a.dstIp}</td>
+          <td>
+            ${a.iocHit
+              ? `<span class="tag t-crit">${a.iocTag}</span>`
+              : `<span class="tag t-dim">${a.iocTag}</span>`}
+          </td>
+          <td>
+            <span class="num" style="font-weight:600">${a.count} 次</span>
+            <span class="tag ${a.outcomeClass}" style="margin-left:4px">${a.outcome}</span>
+          </td>
+          <td class="num" style="color:var(--ink-2)">${a.lastSeen}</td>
+          <td>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              ${actionBtn}
+              <button class="btn btn-sm" onclick="startTriageSession('溯源告警 ${a.alarmId}', '请调用 sodp_triage_alarm 对聚合告警 ${a.alarmId}（${a.threatName}，${a.srcIp} -> ${a.dstIp}）进行深度溯源，检查原始报文载荷、IDS 规则与攻击源情报，判定是否为真实攻击')">对话溯源 →</button>
+              ${a.iocIp ? `<button class="btn btn-sm" onclick="quickHuntIp('${a.iocIp}')">情报</button>` : ''}
+            </div>
+          </td>
+        </tr>
+      `;
+
+      const inlineDetailRow = (state === 'done' && a.inlineOpen) ? `
+        <tr>
+          <td colspan="8" style="background:var(--bg-card-alt);padding:12px 16px;border-left:3px solid var(--accent)">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+              <span class="tag ${a.aiVerdictClass}">${a.aiVerdict}</span>
+              <span style="font-size:12px;color:var(--ink-3)">已通过 <code>sodp_triage_alarm</code> 自动拉取告警详情、原始报文样本、IDS 规则与公网情报完成研判，并归档至「分析历史档案」</span>
+            </div>
+            <div style="font-size:12.5px;color:var(--ink-1);margin-bottom:4px"><b>研判依据：</b>${a.aiSummary}</div>
+            <div style="font-size:12.5px;color:var(--ink-2);margin-bottom:8px"><b>处置建议：</b>${a.aiAdvice}</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button class="btn btn-sm btn-primary" onclick="openWritebackModal('${a.alarmId}')">回写处置结论</button>
+              <button class="btn btn-sm" onclick="switchWbTab('history')">去研判历史查看归档</button>
+              <button class="btn btn-sm" onclick="startTriageSession('深挖告警 ${a.alarmId}', '基于 ${a.alarmId} 的初步结论（${a.aiVerdict}），请继续排查同网段是否有关联攻击流量')">转入对话继续深挖 →</button>
+            </div>
+          </td>
+        </tr>
+      ` : '';
+
+      return mainRow + inlineDetailRow;
+    }).join('');
+  }
+
+  function syncTriagedAlarmToHistory(a) {
+    if (HISTORY_DATA.some(h => h.id === a.alarmId)) return;
+    const verdictCode = a.aiVerdictClass === 't-crit' || a.aiVerdictClass === 't-high'
+      ? 'threat'
+      : a.aiVerdictClass === 't-ok' ? 'blocked' : 'fp';
+    HISTORY_DATA.unshift({
+      id: a.alarmId,
+      time: '刚刚 (一键研判)',
+      sev: a.sev,
+      sevLabel: a.sevLabel,
+      verdict: verdictCode,
+      verdictLabel: a.aiVerdict,
+      source: 'agent',
+      sourceLabel: '值班台一键研判',
+      writtenBack: false,
+      tenant: a.tenant,
+      title: `${a.alarmId} · ${a.threatName}`,
+      summary: a.aiSummary,
+      attacker: a.srcIp,
+      victim: a.dstIp,
+      tools: ['sodp_triage_alarm (一键编排)', 'sodp_alarm_raw_event', 'sodp_intelligence_query'],
+      evidence: `规则 ${a.ruleSid} · 聚合 ${a.count} 次（${a.outcome}）\n${a.aiSummary}`,
+      advice: a.aiAdvice,
+      expanded: true
+    });
+    renderHistory();
+  }
+
+  function runOneClickTriage(alarmId) {
+    const target = PENDING_ALARMS.find(x => x.alarmId === alarmId);
+    if (!target || target.triageState === 'running') return;
+    target.triageState = 'running';
+    renderAlarmQueue();
+    setTimeout(() => {
+      target.triageState = 'done';
+      target.inlineOpen = true;
+      syncTriagedAlarmToHistory(target);
+      renderAlarmQueue();
+      showToast(`${alarmId} 一键研判完成：${target.aiVerdict}（已同步至分析历史档案）`);
+    }, 550);
+  }
+
+  function toggleInlineTriage(alarmId) {
+    const target = PENDING_ALARMS.find(x => x.alarmId === alarmId);
+    if (!target) return;
+    target.inlineOpen = !target.inlineOpen;
+    renderAlarmQueue();
+  }
+
+  function runBatchInlineTriage() {
+    const pending = PENDING_ALARMS.filter(x => x.triageState !== 'done');
+    if (pending.length === 0) {
+      showToast('当前列表告警均已完成一键研判');
+      return;
+    }
+    pending.forEach(x => { x.triageState = 'running'; });
+    renderAlarmQueue();
+    setTimeout(() => {
+      pending.forEach((x, idx) => {
+        x.triageState = 'done';
+        x.inlineOpen = idx === 0;
+        syncTriagedAlarmToHistory(x);
+      });
+      renderAlarmQueue();
+      showToast(`已完成 ${pending.length} 组待处置告警的一键研判，并归档至分析历史`);
+    }, 700);
+  }
+
+  function setQueueSev(sev, btn) {
+    currentQueueSev = sev;
+    document.querySelectorAll('[data-qsev]').forEach(el => el.classList.remove('active'));
+    btn.classList.add('active');
+    renderAlarmQueue();
+  }
+
+  function renderDevices() {
+    const allBody = document.getElementById('allDevicesBody');
+    const kw = (document.getElementById('deviceSearch')?.value || '').trim().toLowerCase();
+
+    const filteredAll = DEVICES_DATA.filter(d => {
+      if (currentDeviceFilter !== 'all' && d.status !== currentDeviceFilter) return false;
+      if (kw && !(d.name + d.id + d.type + d.ip + d.tenant).toLowerCase().includes(kw)) return false;
+      return true;
+    });
+
+    allBody.innerHTML = filteredAll.map(d => {
+      const badge = d.status === 'online'
+        ? '<span class="tag t-ok">● 在线</span>'
+        : d.status === 'offline'
+          ? '<span class="tag t-crit">● 离线</span>'
+          : `<span class="tag t-med">▲ ${d.statusLabel}</span>`;
+      return `
+        <tr>
+          <td>${badge}</td>
+          <td><b>${d.name}</b> <span class="mono" style="font-size:11px;color:var(--ink-3)">(${d.id})</span></td>
+          <td style="font-size:12px;color:var(--ink-2)">${d.type}</td>
+          <td class="mono">${d.ip}</td>
+          <td>${d.tenant}</td>
+          <td class="num" style="font-size:12px">${d.metrics}</td>
+          <td class="num" style="color:${d.status === 'offline' ? 'var(--crit)' : 'var(--ink-2)'}">${d.status === 'offline' ? d.offlineDuration : d.lastHeartbeat}</td>
+        </tr>
+      `;
+    }).join('');
+  }
+
+  function setDeviceFilter(stat, btn) {
+    currentDeviceFilter = stat;
+    document.querySelectorAll('[data-dstat]').forEach(el => el.classList.remove('active'));
+    btn.classList.add('active');
+    renderDevices();
+  }
+
+  renderHeatmap();
+  renderHistory();
+  renderAlarmQueue();
+  renderDevices();
+</script>
+</body>
+</html>

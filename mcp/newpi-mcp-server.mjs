@@ -1,13 +1,31 @@
 #!/usr/bin/env node
 
+// 护栏语义来源：直接相对导入 ../lib/write-policy.js。
+// 已实测（2026-12-07）：profile node_modules 目录链接（symlink）解析后，
+// import 相对路径以 checkout 真实路径（Node ESM realpath 语义）为锚点，
+// lib/write-policy.js 可正常解析；无需内联复制。若未来分发形态导致该
+// import 失败，降级方案是把 write-policy 语义内联进本文件。
+
+import { isEnabledLexical, resolveDomains, isToolExposed, isWriteTool } from "../lib/write-policy.js";
+
 const SERVER_NAME = "newpi-mcp-server";
-const SERVER_VERSION = "0.1.0";
+const SERVER_VERSION = "0.2.0";
 const DEFAULT_BASE_URL = "https://console.bigtong.cn";
 
 const baseUrl = normalizeBaseUrl(process.env.NEWPI_BASE_URL || DEFAULT_BASE_URL);
 const allowRegex = compileRegex(process.env.NEWPI_MCP_ALLOW_TOOLS);
 const denyRegex = compileRegex(process.env.NEWPI_MCP_DENY_TOOLS);
 const timeoutMs = Number(process.env.NEWPI_MCP_TIMEOUT_MS || 60000);
+
+// ---- 安全护栏（NEWPI_WRITE_MODE / NEWPI_TOOL_DOMAINS，均为词法值）----
+// writeMode: 'readonly'（默认，只读研判）/ 'confirm'（允许写操作）
+// toolDomains: 'core' / 'full' / 逗号分隔域列表（core,asset_log,ids_rule,bi_report_ops）
+const writeMode = String(process.env.NEWPI_WRITE_MODE || "readonly").trim().toLowerCase() === "confirm" ? "confirm" : "readonly";
+const { domains, warnings: domainWarnings } = resolveDomains(process.env.NEWPI_TOOL_DOMAINS);
+for (const warning of domainWarnings) {
+  log(`tool domain policy warning: ${warning}`);
+}
+log(`guardrail: writeMode=${writeMode}, toolDomains=${domains.join(",")}`);
 
 let cachedTools = null;
 let cachedToolsAt = 0;
@@ -121,8 +139,9 @@ async function handleMessage(message) {
 // Each entry: { definition, execute(args) }. The catalog tools still forward to /v1/tools/<name>/execute.
 // 凭据库经 YAML 序列化可能丢引号输出裸值（true→布尔、1→整数），因此开关值
 // 用 'enabled'/'disabled'（裸输出仍为字符串），并兼容历史值 'true'/'1'。
-const enableIncidentCreate = ["enabled", "true", "1"].includes(String(process.env.NEWPI_ENABLE_INCIDENT_CREATE || "").trim().toLowerCase());
-const LOCAL_TOOLS = enableIncidentCreate ? [
+// sodp_incident_create 是写工具：writeMode=confirm 且开关启用才构建 LOCAL_TOOLS。
+const enableIncidentCreate = isEnabledLexical(process.env.NEWPI_ENABLE_INCIDENT_CREATE);
+const LOCAL_TOOLS = enableIncidentCreate && writeMode === "confirm" ? [
   {
     definition: {
       name: "sodp_incident_create",
@@ -177,9 +196,13 @@ async function listTools() {
     throw new Error("NewPi /v1/agent/tools did not return an array");
   }
 
+  // 护栏过滤：域裁剪（write-policy 语义）+ readonly 下剔除一切写工具
+  // （远端目录的 readOnly===false 标记 + 本地写工具清单）。
   const forwarded = tools
     .filter((tool) => tool && typeof tool.name === "string")
     .filter((tool) => isToolAllowed(tool.name))
+    .filter((tool) => isToolExposed(tool.name, { writeMode, domains }))
+    .filter((tool) => writeMode === "confirm" || tool.readOnly !== false)
     .map((tool) => ({
       name: tool.name,
       description: buildDescription(tool),
@@ -187,6 +210,7 @@ async function listTools() {
     }));
   const local = LOCAL_TOOLS
     .filter((tool) => isToolAllowed(tool.definition.name))
+    .filter((tool) => isToolExposed(tool.definition.name, { writeMode, domains }))
     .map((tool) => ({ ...tool.definition }));
   cachedTools = [...forwarded, ...local];
   cachedToolsAt = now;
@@ -205,6 +229,22 @@ async function callTool(params) {
     };
   }
 
+  // 执行前二次校验（护栏）：域裁剪 + 只读硬门禁。
+  // 工具清单缓存有 TTL，策略变更后 30 秒内 list 可能仍是旧集合；
+  // call 侧每次实时判定，保证 readonly 下写工具绝不可达。
+  if (!isToolExposed(name, { writeMode, domains })) {
+    if (isWriteTool(name) && writeMode !== "confirm") {
+      return blockedByWriteMode(name);
+    }
+    return {
+      isError: true,
+      content: [{ type: "text", text: `Tool is excluded by tool-domain policy (${domains.join(",")}): ${name}` }],
+    };
+  }
+  if (writeMode !== "confirm" && isWriteTool(name)) {
+    return blockedByWriteMode(name);
+  }
+
   const args = isPlainObject(params.arguments) ? params.arguments : {};
 
   const localTool = findLocalTool(name);
@@ -218,6 +258,18 @@ async function callTool(params) {
   });
 
   return normalizeToolResult(result);
+}
+
+function blockedByWriteMode(name) {
+  return {
+    isError: true,
+    content: [{
+      type: "text",
+      text: `已拦截写操作工具 ${name}：当前 SODP 插件运行在只读研判模式（writeMode=readonly）。` +
+        `如需执行写操作，请在插件配置面板把 writeMode 切换为「允许写操作」（confirm）并保存；` +
+        `写工具仍会在每次调用前要求用户确认。`,
+    }],
+  };
 }
 
 async function requestJson(path, init) {
@@ -255,6 +307,9 @@ async function requestJson(path, init) {
   }
 }
 
+// 响应大小兜底：文本超 32KB 截断并附提示（编排上层另有 24KB enforceBudget 预算）。
+const RESULT_TEXT_MAX_BYTES = 32 * 1024;
+
 function normalizeToolResult(result) {
   if (result && Array.isArray(result.content)) {
     return {
@@ -267,10 +322,16 @@ function normalizeToolResult(result) {
     content: [
       {
         type: "text",
-        text: typeof result === "string" ? result : JSON.stringify(result, null, 2),
+        text: capResultText(typeof result === "string" ? result : JSON.stringify(result, null, 2)),
       },
     ],
   };
+}
+
+function capResultText(text) {
+  const value = String(text ?? "");
+  if (value.length <= RESULT_TEXT_MAX_BYTES) return value;
+  return `${value.slice(0, RESULT_TEXT_MAX_BYTES)}\n[result truncated at 32KB; 缩小 page_size 或用更精确的 FQL 过滤后重查，或调用单目工具取完整数据]`;
 }
 
 function normalizeContentPart(part) {
@@ -308,11 +369,15 @@ function isToolAllowed(name) {
 
 function extraHeaders() {
   const headers = {};
-  if (process.env.NEWPI_BEARER_TOKEN) {
-    headers.Authorization = `Bearer ${process.env.NEWPI_BEARER_TOKEN}`;
-  }
+  // 双头鉴权与 Host 探测行为（index.js probeCatalog）对齐：
+  // 配了 NEWPI_API_KEY 就同时发 X-API-Key 与 Authorization: Bearer，
+  // 除非显式提供 NEWPI_BEARER_TOKEN 覆盖后者（更专用的凭据优先）。
   if (process.env.NEWPI_API_KEY) {
     headers["X-API-Key"] = process.env.NEWPI_API_KEY;
+    headers.Authorization = `Bearer ${process.env.NEWPI_BEARER_TOKEN || process.env.NEWPI_API_KEY}`;
+  }
+  if (process.env.NEWPI_BEARER_TOKEN) {
+    headers.Authorization = `Bearer ${process.env.NEWPI_BEARER_TOKEN}`;
   }
   if (process.env.NEWPI_HEADERS) {
     const parsed = JSON.parse(process.env.NEWPI_HEADERS);
