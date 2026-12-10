@@ -12,6 +12,7 @@ docs/DEVELOPMENT_PLAN.md
 docs/LOOP_*.md
 docs/TEST_REPORT.md
 docs/ui-mockup*.html
-
+docs/USAGE.md
 # ---- 误放入的外来文件（dsh-mcp-client 包残留，与本插件无关）----
 credentials.js
+.playwright-mcp/

@@ -19,6 +19,7 @@
     "mcp/newpi-mcp-server.mjs",
     "skills",
     "docs/DETAIL.md",
+    "docs/USAGE.md",
     "docs/INCIDENT_CREATE_STANDARD.md",
     "icon.svg"
   ],

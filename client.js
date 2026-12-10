@@ -868,7 +868,7 @@ window.__ModuleLoader__.load({
         onClick: (e) => { if (e.target === e.currentTarget) props.onClose?.(); },
         style: { position: 'fixed', inset: 0, background: 'rgba(5,9,15,0.68)', backdropFilter: 'blur(3px)', display: 'grid', placeItems: 'center', zIndex: 200 },
       },
-        h('div', { style: { width: `min(${props.width ?? 580}px, 94vw)`, background: T.elevated, border: `1px solid ${T.border}`, borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,0.42)', padding: '18px 20px' } },
+        h('div', { style: { width: `min(${props.width ?? 580}px, 94vw)`, maxHeight: '88vh', overflowY: 'auto', background: T.elevated, border: `1px solid ${T.border}`, borderRadius: 12, boxShadow: '0 12px 32px rgba(0,0,0,0.42)', padding: '18px 20px' } },
           h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 } },
             h('h3', { style: { fontSize: 15.5, margin: 0, color: T.ink1 } }, props.title),
             props.badge ? h(Tag, { tone: props.badgeTone ?? 'high' }, props.badge) : null,
@@ -2863,18 +2863,9 @@ function QueueTab({ ctx, range = '7d', refreshKey = 0, onArchiveRecord, onQuickH
           h('span', null, '后台刷新中，当前为缓存快照'))
       : null,
     h(FilterBar, null,
-      h(TextInput, { value: keyword, onChange: setKeyword, placeholder: '搜索告警 ID、威胁名、源/目的 IP、客户…' }),
-      [['all', '全部等级'], ['crit', '严重'], ['high', '高危'], ['med', '中危']].map(([key, label]) => h(Chip, {
-        key, active: sev === key, onClick: () => setSev(key),
-      }, label)),
-      h('span', { style: { fontSize: 12, color: T.ink3, marginLeft: 8 }, title: '按本地研判归档判定（近 7 天）：未研判=无记录；需复判=未定性或研判后同组又进新告警；已研判=最新结论已定性且覆盖最新告警' }, '研判'),
-      [['all', '不限'], ['untriaged', '未研判'], ['stale', '需复判'], ['triaged', '已研判']].map(([key, label]) => h(Chip, {
-        key, active: judge === key, onClick: () => setJudge(key),
-      }, label)),
-      h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: T.ink2, cursor: 'pointer', marginLeft: 4 } },
-        h('input', { type: 'checkbox', checked: iocOnly, onChange: (e) => setIocOnly(e.target.checked) }),
-        '仅看命中威胁情报'),
-      h('div', { style: { marginLeft: 'auto', display: 'flex', gap: 8 } },
+      h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flex: '1 0 100%' } },
+        h('div', { style: { flex: 1, minWidth: 0 } },
+          h(TextInput, { value: keyword, onChange: setKeyword, width: '100%', minWidth: 0, placeholder: '搜索告警 ID、威胁名、源/目的 IP、客户…' })),
         h(Btn, {
           tone: 'primary', sm: true, disabled: batchRunning || (queue.phase === 'loading' && queue.rows.length === 0), onClick: () => void runBatch(),
         }, batchRunning ? '研判中…' : '一键研判当前列表'),
@@ -2885,6 +2876,24 @@ function QueueTab({ ctx, range = '7d', refreshKey = 0, onArchiveRecord, onQuickH
             prompt: `请调用 sodp_triage_pending_alarms 拉取${rangeLabel}未处置告警（disposition_status=pending，start_time=${u23StartTime(range)}），按威胁等级与聚合次数去重并富化公网源 IP 情报，给出优先处置清单`,
           }),
         }, '对话式批量巡检 →'),
+      ),
+      h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', flex: '1 0 100%' } },
+        [['all', '全部等级'], ['crit', '严重'], ['high', '高危'], ['med', '中危']].map(([key, label]) => h(Chip, {
+          key, active: sev === key, onClick: () => setSev(key),
+        }, label)),
+        h(SelectBox, {
+          value: judge, onChange: setJudge,
+          title: '按本地研判归档判定（近 7 天）：未研判=无记录；需复判=未定性或研判后同组又进新告警；已研判=最新结论已定性且覆盖最新告警',
+          options: [
+            { value: 'all', label: '研判：不限' },
+            { value: 'untriaged', label: '研判：未研判' },
+            { value: 'stale', label: '研判：需复判' },
+            { value: 'triaged', label: '研判：已研判' },
+          ],
+        }),
+        h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: T.ink2, cursor: 'pointer' } },
+          h('input', { type: 'checkbox', checked: iocOnly, onChange: (e) => setIocOnly(e.target.checked) }),
+          '仅看命中威胁情报'),
       ),
     ),
     queue.phase === 'loading' && queue.rows.length === 0
@@ -3461,6 +3470,8 @@ function HistoryTab({ ctx, refreshKey, writeAllowed, askReady = false, onAppendI
   const [keyword, setKeyword] = useState('');
   const [sev, setSev] = useState('all');
   const [verdict, setVerdict] = useState('all');
+  // 默认仅看未回写平台的研判记录（已回写视为已闭环归档，需显式筛选才展示）
+  const [wb, setWb] = useState('pending');
   const [expanded, setExpanded] = useState({});
   const [shownCount, setShownCount] = useState(HISTORY_PAGE_SIZE);
 
@@ -3473,7 +3484,8 @@ function HistoryTab({ ctx, refreshKey, writeAllowed, askReady = false, onAppendI
     keyword: keyword || undefined,
     severity: sev === 'all' ? undefined : HISTORY_SEV_KEY_TO_NUM[sev],
     verdict: verdict === 'all' ? undefined : verdict,
-  }), [keyword, sev, verdict]);
+    writtenBack: wb === 'all' ? undefined : wb,
+  }), [keyword, sev, verdict, wb]);
   const archive = useHistoryArchive(ctx, refreshKey, filters);
 
   // 「重试 LLM 定性」（分析过程 LLM 失败行行内）：本会话研判过的告警直传缓存证据零平台查询；
@@ -3511,7 +3523,7 @@ function HistoryTab({ ctx, refreshKey, writeAllowed, askReady = false, onAppendI
   }, [runHistoryLlmRetry, llmRetryMap]);
 
   // 筛选/归档刷新后展示窗口回坍到首页大小（本地归档已全量入内存，懒渲染按页切片）
-  const filterSig = `${keyword}|${sev}|${verdict}`;
+  const filterSig = `${keyword}|${sev}|${verdict}|${wb}`;
   useEffect(() => { setShownCount(HISTORY_PAGE_SIZE); }, [filterSig, refreshKey]);
   const filtered = archive.views;
   // 聚合视图：相同 targetType+targetId 的记录收拢为「一目标一行」，
@@ -3542,7 +3554,8 @@ function HistoryTab({ ctx, refreshKey, writeAllowed, askReady = false, onAppendI
   }, [hasMore, loadMore, shown.length]);
   return h('section', null,
     h(FilterBar, null,
-      h(TextInput, { value: keywordInput, onChange: setKeywordInput, placeholder: '搜索事件/告警号、IP、客户名、工具名…' }),
+      h('div', { style: { flex: '1 1 220px', minWidth: 160 } },
+        h(TextInput, { value: keywordInput, onChange: setKeywordInput, width: '100%', minWidth: 0, placeholder: '搜索事件/告警号、IP、客户名、工具名…' })),
       [['all', '全部等级'], ['crit', '严重'], ['high', '高危'], ['med', '中危']].map(([key, label]) => h(Chip, {
         key: key, active: sev === key, onClick: () => setSev(key),
       }, label)),
@@ -3554,6 +3567,13 @@ function HistoryTab({ ctx, refreshKey, writeAllowed, askReady = false, onAppendI
           { value: 'fp', label: '确认误报' },
           { value: 'ignored', label: '已忽略' },
             ],
+      }),
+      h(SelectBox, {
+        value: wb, onChange: setWb, options: [
+          { value: 'pending', label: '待回写（未回写平台）' },
+          { value: 'written', label: '已回写平台' },
+          { value: 'all', label: '全部回写状态' },
+        ],
       }),
       h('span', { style: { marginLeft: 'auto', fontSize: 11.5, color: T.ink3 } }, '仅保留近 7 天记录'),
     ),
@@ -4544,11 +4564,13 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
         // 步骤 2：sodp_fql_query 执行检索（opts.startTime/opts.endTime → start_time/end_time 时间窗）。
         // FQL 表达式走 filter 参数：query 被平台静默忽略（2026-12-09 真机实测：
         // query 入参 parsed_filter 为空、total=全表；filter 入参正常解析过滤）。
-        const queryArgs = { datasource, query: '', filter: fql, page: 1, page_size: 20 };
+        const queryArgs = { datasource, query: '', filter: fql, page: 1, page_size: opts?.pageSize ?? 20 };
         const startTime = String(opts?.startTime ?? '').trim();
         const endTime = String(opts?.endTime ?? '').trim();
         if (startTime) queryArgs.start_time = startTime;
         if (endTime) queryArgs.end_time = endTime;
+        // filter_classtype 是 API 请求参数（1=原生告警口径，同 alarm_search/BI），非 FQL 字段
+        if (opts?.filterClassType !== undefined) queryArgs.filter_classtype = opts.filterClassType;
         const queryRes = await callSodp(ctx, 'sodp_fql_query', queryArgs, { timeoutMs: 30000 });
         if (seq !== seqRef.current) return;
         if (!queryRes.ok) {
@@ -5346,6 +5368,25 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
       return { status, message: typeof data.message === 'string' ? data.message : '平台业务错误' }
     }
 
+    /** 平台「告警已绑定既有事件」判定：biz.status=10006，或工具抛错文本含 10006/已绑定事件/重复关联。 */
+    function isAlarmBoundError(res, biz) {
+      if (biz && Number(biz.status) === 10006) return true;
+      return /10006|已绑定事件|重复关联|重复绑定/.test(String(res?.errorHint ?? ''));
+    }
+
+    /**
+     * 平台 10006「告警已绑定既有事件」兜底：与写成功同语义——源研判记录就地标记
+     * 已回写平台（writtenBackAt 徽标 + markStatus=processing 锁定处置入口），
+     * toast 汇报并关窗触发列表刷新。
+     */
+    async function markBoundRecordDone(ctx, recordId, prefix, onDone) {
+      const marked = recordId
+        ? await updateHistory(ctx, String(recordId), { writtenBackAt: Date.now(), markStatus: 'processing', markStatusAt: Date.now() })
+        : { ok: true };
+      showToast(`${prefix}：告警已绑定平台既有事件，已标记为已回写平台（处置中）${marked.ok === false ? `；本地标记失败：${marked.errorHint ?? '未知'}` : ''}`);
+      onDone?.();
+    }
+
     /** 「追加到事件」弹窗目标脱水：归档视图/记录 → 告警 id 集 + 事件拾取器收敛键 + 预填事件 id。 */
     function extractAppendTarget(target) {
       const t = target ?? {};
@@ -5439,7 +5480,7 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
             h('tbody', null,
               rows.length === 0
                 ? h('tr', null, h('td', { colSpan: 7, style: { ...tdStyle(), textAlign: 'center', color: T.ink3 } },
-                  loading ? '正在检索平台事件…' : (fql.phase === 'done' ? '无匹配事件，可放宽 FQL 条件后重查' : '—')))
+                  loading ? '检索中…' : (fql.phase === 'done' ? '无匹配事件' : '—')))
                 : rows.map((row, i) => h('tr', {
                   key: row.id || row.incidentNo || i,
                   onClick: () => { if (row.id !== '') onPick?.(row); },
@@ -5456,6 +5497,97 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
                   h('td', { style: { ...tdStyle(), fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap' } }, row.srcIp),
                   h('td', { style: { ...tdStyle(), fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap' } }, row.dstIp),
                   h('td', { style: { ...tdStyle(), whiteSpace: 'nowrap', color: T.ink3 } }, row.time || '—')))))),
+      );
+    }
+
+    // ---- 平台同款「关联告警」选择器（对齐 SODP 创建事件弹窗追加告警交互）----
+    /** FQL 预置：pending 未处置 + 按源 IP（缺则目的 IP）收敛同键候选；filter_classtype=1 走请求参数（非 FQL 字段），由「过滤专题告警」开关控制。 */
+    function buildRelateAlarmQuery(srcIp, dstIp) {
+      const base = 'disposition_status = "pending"';
+      const ip = srcIp && srcIp !== '-'
+        ? `src_ip IN ("${srcIp}")`
+        : (dstIp && dstIp !== '-' ? `dst_ip IN ("${dstIp}")` : '');
+      return ip ? `${base} AND ${ip}` : base;
+    }
+
+    /** FQL alarm 行 → 关联告警表视图（字段名宽容；alarm_id 缺失行不可勾选）。 */
+    function alarmRowToPick(row) {
+      const r = row && typeof row === 'object' ? row : {};
+      return {
+        id: String(r.alarm_id ?? r.id ?? '').trim(),
+        level: r.threat_level,
+        name: u27Display(r.threat_name ?? r.alarm_type),
+        srcIp: u27Display(r.src_ip),
+        dstIp: u27Display(r.dst_ip),
+        time: u27FormatTime(r.alarm_time, true),
+      };
+    }
+
+    /**
+     * 关联告警选择器：打开即按预置 FQL 拉取未处置告警表（请求固定带
+     * filter_classtype=1 原生告警口径），勾选行追加进建单 alarm_ids；
+     * 已属来源组的行锁定为已选；每页条数可选（默认 20）。
+     * @param {{ ctx:object, srcIp?:string, dstIp?:string, baseIds?:string[],
+     *          picked:Set<string>, onToggle?:(id:string)=>void }} props
+     */
+    function RelateAlarmPicker({ ctx, srcIp, dstIp, baseIds = [], picked, onToggle }) {
+      const fql = useFqlResult(ctx);
+      const [query, setQuery] = useState(() => buildRelateAlarmQuery(srcIp, dstIp));
+      const [pageSize, setPageSize] = useState(20);
+      const rows = useMemo(() => (fql.result?.items ?? []).map(alarmRowToPick), [fql.result]);
+      const loading = fql.phase === 'loading';
+      const baseSet = useMemo(() => new Set(baseIds.map((v) => String(v))), [baseIds]);
+      const run = useCallback((size = pageSize) => {
+        if (!loading) fql.run('alarm', query, { filterClassType: 1, pageSize: size });
+      }, [fql, loading, query, pageSize]);
+      useEffect(() => { fql.run('alarm', buildRelateAlarmQuery(srcIp, dstIp), { filterClassType: 1, pageSize: 20 }); }, []); // 打开即收敛候选
+      return h('div', { style: { border: `1px solid ${T.border}`, borderRadius: 8, background: T.cardAlt, padding: '8px 10px' } },
+        h('div', { style: { display: 'flex', gap: 8, marginBottom: 8, alignItems: 'center' } },
+          h('span', { style: { fontSize: 12.5, color: T.ink2, whiteSpace: 'nowrap' } }, '追加告警：'),
+          h(TextInput, {
+            value: query, onChange: setQuery, mono: true, width: '100%', minWidth: 0,
+            onKeyDown: (e) => { if (e.key === 'Enter') run(); },
+          }),
+          h(SelectBox, {
+            value: String(pageSize),
+            onChange: (v) => { const n = Number(v) || 20; setPageSize(n); run(n); },
+            options: [10, 20, 50, 100].map((n) => ({ value: String(n), label: `${n} 条/页` })),
+          }),
+          h(Btn, { sm: true, tone: 'primary', disabled: loading, onClick: () => run(), style: { whiteSpace: 'nowrap' } },
+            loading ? '查询中…' : '查询')),
+        fql.result?.validateWarning
+          ? h('div', { style: { fontSize: 11.5, color: T.high, marginBottom: 6 } }, fql.result.validateWarning) : null,
+        fql.phase === 'error'
+          ? h('div', { style: { fontSize: 12, color: T.crit, marginBottom: 6 } }, `检索失败：${fql.errorHint ?? '未知'}`) : null,
+        h('div', { style: { maxHeight: 176, overflow: 'auto' } },
+          h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 12 } },
+            h('thead', null, h('tr', null, ['', '等级', '威胁名称', '源IP', '目的IP', '告警时间', '告警ID'].map((label) => h('th', {
+              key: label,
+              style: { textAlign: 'left', color: T.ink3, fontWeight: 500, padding: '5px 8px', borderBottom: `1px solid ${T.border}`, whiteSpace: 'nowrap', position: 'sticky', top: 0, background: T.cardAlt },
+            }, label)))),
+            h('tbody', null,
+              rows.length === 0
+                ? h('tr', null, h('td', { colSpan: 7, style: { ...tdStyle(), textAlign: 'center', color: T.ink3 } },
+                  loading ? '检索中…' : (fql.phase === 'done' ? '无匹配告警' : '—')))
+                : rows.map((row, i) => {
+                  const isBase = row.id !== '' && baseSet.has(row.id);
+                  const checked = isBase || picked.has(row.id);
+                  return h('tr', {
+                    key: row.id || `row-${i}`,
+                    onClick: () => { if (row.id !== '' && !isBase) onToggle?.(row.id); },
+                    style: { cursor: row.id !== '' && !isBase ? 'pointer' : 'default', background: checked && !isBase ? T.soft.info : undefined },
+                  },
+                    h('td', { style: { ...tdStyle(), width: 24 } },
+                      h('input', { type: 'checkbox', checked, disabled: true, readOnly: true, style: { pointerEvents: 'none' } })),
+                    h('td', { style: { ...tdStyle(), whiteSpace: 'nowrap' } }, u27LevelTag(row.level)),
+                    h('td', { style: { ...tdStyle(), maxWidth: 220 } },
+                      h('span', { title: row.name, style: { display: 'inline-block', maxWidth: '100%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' } }, row.name)),
+                    h('td', { style: { ...tdStyle(), fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap' } }, row.srcIp),
+                    h('td', { style: { ...tdStyle(), fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap' } }, row.dstIp),
+                    h('td', { style: { ...tdStyle(), whiteSpace: 'nowrap', color: T.ink3 } }, row.time),
+                    h('td', { style: { ...tdStyle(), fontFamily: 'ui-monospace, Menlo, monospace', whiteSpace: 'nowrap', color: T.ink3 } },
+                      row.id ? `${row.id.slice(0, 8)}${isBase ? '（来源）' : ''}` : '—'));
+                })))),
       );
     }
 
@@ -5492,12 +5624,14 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
         const res = await callSodp(ctx, 'sodp_incident_append_alarms', { incident_id: Number(incId), alarm_ids: view.alarmIds }, { timeoutMs: 30000 });
         if (!res.ok) {
           setPhase('idle');
+          if (isAlarmBoundError(res)) { await markBoundRecordDone(ctx, view.recordId, '追加告警到事件失败', onDone); return; }
           setErrorHint(`追加告警到事件失败：${res.errorHint ?? '远端执行失败'}`);
           return;
         }
         const biz = platformBizError(res.data);
         if (biz) {
           setPhase('idle');
+          if (isAlarmBoundError(res, biz)) { await markBoundRecordDone(ctx, view.recordId, `追加告警到事件被平台拒绝（status=${biz.status}）`, onDone); return; }
           setErrorHint(`追加告警到事件被平台拒绝（status=${biz.status}）：${biz.message}`);
           return;
         }
@@ -5514,30 +5648,29 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
 
       return h(Modal, {
         open: true,
-        title: '追加告警到 SODP 事件（写操作审计确认）',
+        title: '追加告警到事件',
         badge: 'Write-Capable Tool', badgeTone: 'high',
         onClose: () => { if (phase !== 'running') onClose?.(); },
         width: 640,
       },
         h('div', { style: { background: T.card, border: `1px solid ${T.border}`, borderRadius: 8, padding: '10px 12px', fontSize: 12.5, margin: '10px 0', color: T.ink1 } },
-          h('div', null, h('b', null, '来源告警：'), h('span', { style: { fontFamily: 'ui-monospace, Menlo, monospace' } }, view.sourceLabel), ` · ${view.threatName} · 客户：${view.tenant}`),
-          h('div', null, h('b', null, '原研判定性：'), view.verdictLabel, `（${view.sevLabel}）`),
+          h('div', null, h('span', { style: { fontFamily: 'ui-monospace, Menlo, monospace' } }, view.sourceLabel), ` · ${view.threatName} · ${view.tenant} · ${view.verdictLabel}（${view.sevLabel}）`),
           h('div', { style: { marginTop: 8 } },
             h(IncidentPicker, {
               ctx, srcIp: view.srcIp, dstIp: view.dstIp, pickedId: incidentId.trim(),
               onPick: (row) => setIncidentId(row.id),
             })),
           h('hr', { style: { border: 'none', borderTop: `1px solid ${T.border}`, margin: '8px 0' } }),
-          h('div', { style: { color: T.ink3, textDecoration: 'line-through' } }, `- 现状：告警 ${view.alarmIds.length} 条（${view.verdictLabel}，未绑定事件）`),
-          h('div', { style: { color: T.ok } }, `+ 拟追加：${view.alarmIds.length} 条告警 → 事件 #${incidentId.trim() || '?'}（绑定后告警进入「处置中」）`),
+          h('div', { style: { color: T.ink3, textDecoration: 'line-through' } }, `- 现状：${view.alarmIds.length} 条告警未绑定`),
+          h('div', { style: { color: T.ok } }, `+ 追加 ${view.alarmIds.length} 条 → #${incidentId.trim() || '?'}`),
         ),
         errorHint ? h('div', { style: { fontSize: 12, color: T.crit, marginBottom: 8 } }, errorHint) : null,
         h('div', { style: { display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' } },
           h(Btn, { tone: 'primary', disabled: !ready || phase === 'running', onClick: runAppend },
-            phase === 'running' ? '追加中…' : '确认追加到事件'),
+            phase === 'running' ? '追加中…' : '确认追加'),
           view.alarmIds.length === 0
-            ? h('span', { style: { fontSize: 11.5, color: T.crit } }, '来源记录缺告警 ID，无法追加')
-            : (!idReady ? h('span', { style: { fontSize: 11.5, color: T.ink3 } }, '请在上方表格中选择目标事件') : null),
+            ? h('span', { style: { fontSize: 11.5, color: T.crit } }, '缺告警 ID，无法追加')
+            : (!idReady ? h('span', { style: { fontSize: 11.5, color: T.ink3 } }, '请选择目标事件') : null),
         ),
       );
     }
@@ -5650,15 +5783,10 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
       const [markIgnored, setMarkIgnored] = useState(false);
       const [phase, setPhase] = useState('idle');
       const [errorHint, setErrorHint] = useState(undefined);
-      // 「追加到事件」：action='append' 时走 sodp_incident_append_alarms（唯一绑定去重），
-      // probe 按同租户/同客户/告警名称/源目的IP 查最近一条已处置告警所属事件，
-      // 24h 内且非终态（审核通过/误报/已忽略）→ 预置为追加。
-      const [action, setAction] = useState('create');
-      const [appendId, setAppendId] = useState('');
-      const [probe, setProbe] = useState({ phase: 'idle' });
-      const actionTouchedRef = useRef(false); // 用户手动切换过动作后不再被探测结果覆盖
+      // 「关联告警」勾选集合：追加进建单 payload 的 alarm_ids（来源组自身始终包含）
+      const [extraAlarmIds, setExtraAlarmIds] = useState(() => new Set());
       useEffect(() => {
-        if (!open || !view) return undefined;
+        if (!open || !view) return;
         const v = view;
         const initTag = INCIDENT_TAG_BY_VERDICT[v.verdict] ?? '';
         setTag(initTag);
@@ -5676,48 +5804,22 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
         setMarkIgnored(v.verdict === 'fp');
         setPhase('idle');
         setErrorHint(undefined);
-        setAction('create');
-        setAppendId('');
-        setProbe({ phase: 'loading' });
-        actionTouchedRef.current = false;
-        let cancelled = false;
-        (async () => {
-          const res = await callSodp(ctx, 'sodp_incident_append_probe', {
-            tenant_id: /^\d+$/.test(String(v.tenantId ?? '')) ? Number(v.tenantId) : undefined,
-            customer_name: v.customer || undefined,
-            alarm_name: v.threatName || undefined,
-            src_ip: v.srcIp && v.srcIp !== '-' ? v.srcIp : undefined,
-            dst_ip: v.dstIp && v.dstIp !== '-' ? v.dstIp : undefined,
-            exclude_alarm_ids: v.alarmIds,
-          }, { timeoutMs: 30000 });
-          if (cancelled) return;
-          if (!res.ok) { setProbe({ phase: 'error', errorHint: res.errorHint ?? '探测失败' }); return; }
-          const p = res.data && typeof res.data === 'object' ? res.data : {};
-          const inc = p.incident && typeof p.incident === 'object' ? p.incident : null;
-          setProbe({
-            phase: 'ready',
-            matched: p.matched === true,
-            eligible: p.eligible === true,
-            reason: p.reason,
-            incident: inc,
-            candidateAlarm: p.candidate_alarm_id,
-          });
-          if (p.eligible === true && inc && inc.id !== undefined && inc.id !== null) {
-            setAppendId(String(inc.id));
-            if (!actionTouchedRef.current) setAction('append'); // 命中 24h 内在途事件 → 预置「追加」
-          }
-        })();
-        return () => { cancelled = true; };
+        setExtraAlarmIds(new Set());
       }, [open, view]);
       if (!open || !view) return null;
 
       const incidentName = `${title.trim()}${tag ? `|${tag}` : ''}`;
       const tenantId = String(view.tenantId ?? '').trim(); // 隐藏式携带：来自告警上下文，不在页面呈现
       const tenantReady = /^\d+$/.test(tenantId);
-      const createReady = view.alarmIds.length > 0 && title.trim().length > 0 && /^\d$/.test(level) && tenantReady
+      // 关联告警勾选并入 alarm_ids（去重）；来源组为基底，勾选行只增不删
+      const mergedAlarmIds = [...new Set([...view.alarmIds, ...extraAlarmIds])];
+      const toggleRelateAlarm = (id) => setExtraAlarmIds((cur) => {
+        const next = new Set(cur);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+      });
+      const ready = mergedAlarmIds.length > 0 && title.trim().length > 0 && /^\d$/.test(level) && tenantReady
         && conclusion.trim().length > 0 && description.trim().length > 0;
-      const appendReady = view.alarmIds.length > 0 && /^\d+$/.test(appendId.trim());
-      const ready = action === 'append' ? appendReady : createReady;
       const levelLabel = INCIDENT_LEVEL_LABELS[level] ?? level;
       const descMissing = description.trim().length === 0;
       const suggOut = suggestion.trim().length > 0 && (suggestion.trim().length < 60 || suggestion.trim().length > 150);
@@ -5727,7 +5829,7 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
         setPhase('running');
         setErrorHint(undefined);
         const payload = {
-          alarm_ids: view.alarmIds,
+          alarm_ids: mergedAlarmIds,
           alarm_id: view.alarmIds[0],
           incident_name: incidentName.slice(0, 40),
           incident_level: Number(level),
@@ -5744,12 +5846,14 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
         const res = await callSodp(ctx, 'sodp_incident_create_from_alarm', payload, { timeoutMs: 30000 });
         if (!res.ok) {
           setPhase('idle');
+          if (isAlarmBoundError(res)) { await markBoundRecordDone(ctx, view.recordId, '创建事件失败', onDone); return; }
           setErrorHint(`创建事件失败：${res.errorHint ?? '远端执行失败'}`);
           return;
         }
         const biz = platformBizError(res.data);
         if (biz) {
           setPhase('idle');
+          if (isAlarmBoundError(res, biz)) { await markBoundRecordDone(ctx, view.recordId, `创建事件被平台拒绝（status=${biz.status}）`, onDone); return; }
           setErrorHint(`创建事件被平台拒绝（status=${biz.status}）：${biz.message}`);
           return;
         }
@@ -5777,107 +5881,28 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
         onDone?.();
       };
 
-      const runAppend = async () => {
-        if (!appendReady || phase === 'running') return;
-        setPhase('running');
-        setErrorHint(undefined);
-        const incId = appendId.trim();
-        const res = await callSodp(ctx, 'sodp_incident_append_alarms', { incident_id: Number(incId), alarm_ids: view.alarmIds }, { timeoutMs: 30000 });
-        if (!res.ok) {
-          setPhase('idle');
-          setErrorHint(`追加告警到事件失败：${res.errorHint ?? '远端执行失败'}`);
-          return;
-        }
-        const biz = platformBizError(res.data);
-        if (biz) {
-          setPhase('idle');
-          setErrorHint(`追加告警到事件被平台拒绝（status=${biz.status}）：${biz.message}`);
-          return;
-        }
-        // 关联回写：源研判记录就地标记（incidentId 供追加弹窗预填、writtenBackAt
-        // 驱动行徽标「✓ 已回写平台」），不产生新的写操作归档记录。
-        // markStatus=processing 快照：追加绑定后告警进入「处置中」，markStatusAt=绑定时刻。
-        const marked = view.recordId
-          ? await updateHistory(ctx, String(view.recordId), { incidentId: incId, writtenBackAt: Date.now(), markStatus: 'processing', markStatusAt: Date.now() })
-          : { ok: true };
-        setPhase('idle');
-        showToast(`已追加 ${view.alarmIds.length} 条告警至事件 #${incId}，告警进入「处置中」${marked.ok === false ? `（回写状态标记失败：${marked.errorHint ?? '未知'}）` : ''}`);
-        onDone?.();
-      };
-
       return h(Modal, {
         open: true,
-        title: '创建 SODP 事件（告警转事件 · 写操作审计确认）',
+        title: '创建事件（告警转事件）',
         badge: 'Write-Capable Tool', badgeTone: 'high',
         onClose: () => { if (phase !== 'running') onClose?.(); },
         width: 680,
       },
-        h('div', { style: { background: T.card, border: `1px solid ${T.border}`, borderRadius: 8, padding: '10px 12px', fontSize: 12.5, margin: '10px 0', color: T.ink1 } },
-          h('div', null, h('b', null, '来源告警：'), h('span', { style: { fontFamily: 'ui-monospace, Menlo, monospace' } }, view.alarmIds.map((a) => String(a).slice(0, 8)).join('、') || '—'),
-            ` · ${view.threatName} · ${view.customer || '未知客户'} · ${view.srcIp} → ${view.dstIp}`),
-          h('div', null, h('b', null, '原研判定性：'), `${view.verdictLabel}（${SEV_META[view.threatLevel]?.label ?? view.threatLevel}）`,
-            markIgnored && action === 'create' ? h(Tag, { tone: 'ok' }, '误报闭环：创建后置为已忽略') : null),
-        ),
-        // 处置动作选择：追加到已有事件（同键去重）/ 新建事件；探测命中可追加事件时预置「追加」
-        h('div', { style: { display: 'flex', alignItems: 'center', gap: 14, marginBottom: 10, fontSize: 12.5, flexWrap: 'wrap' } },
-          h('b', { style: { color: T.ink1 } }, '处置动作：'),
-          h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: T.ink2 } },
-            h('input', {
-              type: 'radio', checked: action === 'append', disabled: phase === 'running',
-              onChange: () => { actionTouchedRef.current = true; setAction('append'); },
-            }),
-            '追加到已有事件'),
-          h('label', { style: { display: 'inline-flex', alignItems: 'center', gap: 5, cursor: 'pointer', color: T.ink2 } },
-            h('input', {
-              type: 'radio', checked: action === 'create', disabled: phase === 'running',
-              onChange: () => { actionTouchedRef.current = true; setAction('create'); },
-            }),
-            '新建事件'),
-          probe.phase === 'loading' ? h('span', { style: { fontSize: 11.5, color: T.ink3 } }, '按唯一性规则探测可追加事件…') : null,
-        ),
-        probe.phase === 'ready' && probe.incident
-          ? h('div', {
-            style: {
-              fontSize: 12, marginBottom: 10, padding: '6px 10px', borderRadius: 6,
-              background: probe.eligible ? T.soft.info : T.cardAlt,
-              border: `1px solid ${probe.eligible ? TAG_TONES.info.border : T.border}`,
-              color: probe.eligible ? T.accent : T.ink2,
-            },
-          },
-            `同键已处置告警 ${probe.candidateAlarm ? `${String(probe.candidateAlarm).slice(0, 8)} ` : ''}归属事件 #${probe.incident.id}${probe.incident.incident_no ? `（${probe.incident.incident_no}）` : ''}「${probe.incident.name ?? ''}」· ${probe.incident.status_label ?? probe.incident.status ?? '未知'}`,
-            probe.eligible ? ' · 24h 内在途 → 已预置为追加' : ` · ${probe.reason === 'terminal_status' ? '已终态' : '创建超 24h'} → 保持新建`)
-          : null,
-        probe.phase === 'ready' && !probe.incident && probe.matched !== true
-          ? h('div', { style: { fontSize: 11.5, color: T.ink3, marginBottom: 10 } },
-            probe.reason === 'missing_keys' ? '唯一性键不足（缺告警名称或定位键），跳过追加探测' : '未检索到同键已处置告警绑定的事件 → 预置新建')
-          : null,
-        probe.phase === 'ready' && probe.matched === true && !probe.incident
-          ? h('div', { style: { fontSize: 11.5, color: T.ink3, marginBottom: 10 } }, '同键已处置告警未绑定事件 → 预置新建')
-          : null,
-        probe.phase === 'error'
-          ? h('div', { style: { fontSize: 11.5, color: T.ink3, marginBottom: 10 } }, `追加目标探测失败（${probe.errorHint}），已按新建预置`)
-          : null,
-        action === 'append'
-          ? h('div', { style: { fontSize: 12.5 } },
-            probe.incident
-              ? h('div', { style: { fontSize: 12, color: T.ink3, marginBottom: 8 } },
-                `探测命中事件 #${probe.incident.id} ${probe.incident.name ?? ''}（${probe.incident.status_label ?? '未知'}）`)
-              : null,
-            // 平台同款事件选择：FQL 预置收敛 + 表格点选回填目标事件 id
-            h(IncidentPicker, {
-              ctx, srcIp: view.srcIp, dstIp: view.dstIp, pickedId: appendId.trim(),
-              onPick: (row) => setAppendId(row.id),
-            }),
-          )
-          : h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 14px', fontSize: 12.5 } },
+        // 关联告警：FQL 勾选追加进 alarm_ids（勾选行与来源组去重合并）
+        h('div', { style: { marginBottom: 10, marginTop: 10 } },
+          h(RelateAlarmPicker, {
+            ctx, srcIp: view.srcIp, dstIp: view.dstIp,
+            baseIds: view.alarmIds, picked: extraAlarmIds, onToggle: toggleRelateAlarm,
+          })),
+        h('div', { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px 14px', fontSize: 12.5 } },
+          h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4, gridColumn: '1 / -1' } },
+            h('span', { style: { color: T.ink3 } }, '事件标题'),
+            h(TextInput, { value: title, onChange: setTitle, width: '100%', placeholder: '客户名称|威胁名称' })),
           h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-            h('span', { style: { color: T.ink3 } }, '事件标题（客户名称|威胁名称；全名 ≤40 字）'),
-            h(TextInput, { value: title, onChange: setTitle, width: '100%', placeholder: '默认 客户名称|威胁名称' })),
-          h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-            h('span', { style: { color: T.ink3 } }, '定性标签（第三段，可选）'),
+            h('span', { style: { color: T.ink3 } }, '定性标签（可选）'),
             h(SelectBox, { value: tag, onChange: setTag, options: INCIDENT_TAG_OPTIONS })),
           h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4 } },
-            h('span', { style: { color: T.ink3 } }, '研判定级（非告警等级）'),
+            h('span', { style: { color: T.ink3 } }, '事件等级'),
             h(SelectBox, {
               value: level, onChange: setLevel, options: [
                 { value: '0', label: '0 暂不确定' }, { value: '1', label: '1 严重' },
@@ -5885,19 +5910,19 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
               ],
             })),
           h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4, gridColumn: '1 / -1' } },
-            h('span', { style: { color: T.ink3 } }, '结论 conclusion（一句话定性 + 依据）'),
+            h('span', { style: { color: T.ink3 } }, '结论'),
             h('textarea', {
               value: conclusion, onChange: (e) => setConclusion(e.target.value), rows: 2,
               style: { background: T.cardAlt, border: `1px solid ${T.border}`, borderRadius: 6, padding: '6px 10px', fontSize: 12.5, color: T.ink1, resize: 'vertical', fontFamily: 'inherit' },
             })),
           h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4, gridColumn: '1 / -1' } },
-            h('span', { style: { color: descMissing ? T.crit : T.ink3 } }, `描述 description（默认写入关联告警行 + 七段式研判报告全文，当前 ${description.length} 字）`),
+            h('span', { style: { color: descMissing ? T.crit : T.ink3 } }, `描述（${description.length} 字）`),
             h('textarea', {
               value: description, onChange: (e) => setDescription(e.target.value), rows: 10,
               style: { background: T.cardAlt, border: `1px solid ${T.border}`, borderRadius: 6, padding: '6px 10px', fontSize: 12.5, color: T.ink1, resize: 'vertical', fontFamily: 'inherit' },
             })),
           h('label', { style: { display: 'flex', flexDirection: 'column', gap: 4, gridColumn: '1 / -1' } },
-            h('span', { style: { color: suggOut ? T.crit : T.ink3 } }, `建议 suggestion（建议 60~150 字，当前 ${suggestion.length} 字${suggOut ? ' · 超出建议区间' : ''}）`),
+            h('span', { style: { color: suggOut ? T.crit : T.ink3 } }, `建议（${suggestion.length}/60~150 字${suggOut ? ' 超出' : ''}）`),
             h('textarea', {
               value: suggestion, onChange: (e) => setSuggestion(e.target.value), rows: 2,
               style: { background: T.cardAlt, border: `1px solid ${T.border}`, borderRadius: 6, padding: '6px 10px', fontSize: 12.5, color: T.ink1, resize: 'vertical', fontFamily: 'inherit' },
@@ -5905,20 +5930,17 @@ function OverviewTab({ ctx, range, refreshKey = 0, onQuickHunt }) {
           h('div', { style: { display: 'flex', alignItems: 'flex-end', gap: 10 } },
             h('label', { style: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: T.ink2, cursor: 'pointer' } },
               h('input', { type: 'checkbox', checked: markIgnored, onChange: (e) => setMarkIgnored(e.target.checked) }),
-              '创建后置为已忽略（误报终态）')),
+              '创建后置为已忽略')),
         ),
         h('div', { style: { background: T.card, border: `1px solid ${T.border}`, borderRadius: 8, padding: '8px 12px', fontSize: 12, color: T.ink2, marginTop: 10 } },
-          h('div', { style: { color: T.ink3, textDecoration: 'line-through' } }, `- 现状：告警 ${view.alarmIds.length} 条（${view.verdictLabel}，未建单）`),
-          action === 'append'
-            ? h('div', { style: { color: T.ok } }, `+ 拟追加：${view.alarmIds.length} 条告警 → 事件 #${appendId.trim() || '?'}${probe.incident?.name ? `（${probe.incident.name}）` : ''}`)
-            : h('div', { style: { color: T.ok } }, `+ 拟建事件：${incidentName}（${levelLabel}）${markIgnored ? '，终态 ignored' : ''}`)),
+          h('div', { style: { color: T.ink3, textDecoration: 'line-through' } }, `- 现状：${view.alarmIds.length} 条告警未建单`),
+          h('div', { style: { color: T.ok } }, `+ 新建：${incidentName}（${levelLabel} · ${mergedAlarmIds.length} 条${markIgnored ? ' · ignored' : ''}）`)),
         errorHint ? h('div', { style: { fontSize: 12, color: T.crit, margin: '8px 0' } }, errorHint) : null,
         h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', marginTop: 10 } },
-          h(Btn, { tone: 'primary', disabled: !ready || phase === 'running', onClick: action === 'append' ? runAppend : runCreate },
-            phase === 'running' ? (action === 'append' ? '追加中…' : '创建中…') : (action === 'append' ? '确认追加告警' : '确认创建事件')),
-          action === 'create' && !tenantReady ? h('span', { style: { fontSize: 11.5, color: T.crit } }, '来源告警缺 tenant_id，无法建单（会产生孤儿事件）') : null,
-          action === 'append' && !/^\d+$/.test(appendId.trim()) ? h('span', { style: { fontSize: 11.5, color: T.ink3 } }, '请在上方表格中选择目标事件') : null,
-          view.alarmIds.length === 0 ? h('span', { style: { fontSize: 11.5, color: T.crit } }, '来源记录缺告警 ID，无法关联建单') : null,
+          h(Btn, { tone: 'primary', disabled: !ready || phase === 'running', onClick: runCreate },
+            phase === 'running' ? '创建中…' : '确认创建'),
+          !tenantReady ? h('span', { style: { fontSize: 11.5, color: T.crit } }, '缺 tenant_id，无法建单') : null,
+          view.alarmIds.length === 0 ? h('span', { style: { fontSize: 11.5, color: T.crit } }, '缺告警 ID，无法建单') : null,
         ),
       );
     }

@@ -3,12 +3,17 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { isEnabledLexical, isToolExposed, resolveDomains } from './lib/write-policy.js'
 import { createSodpClient, SodpHttpError } from './lib/sodp-client.js'
+import { generateLlmVerdict, describeLlmRoute } from './lib/llm-verdict.js'
+import { tryRegisterRemoteService } from './lib/remote-service.js'
 import { runInvestigateIncident } from './lib/tools/investigate.js'
 import { runTriageAlarm } from './lib/tools/triage-alarm.js'
+import { runIocVerdict } from './lib/tools/ioc-verdict.js'
 import { runBatchIocCheck } from './lib/tools/batch-ioc.js'
 import { runCheckLocalFile, runScanLocalIocs } from './lib/tools/local-forensics.js'
 import { runExportIncidentReport } from './lib/tools/export-report.js'
 import { runTriagePendingAlarms } from './lib/tools/triage-pending.js'
+import { runCreateIncidentFromAlarm } from './lib/tools/create-incident.js'
+import { runIncidentAppendProbe, runAppendAlarmsToIncident } from './lib/tools/incident-append.js'
 
 // Config：全部字段 volatile（表单原地生效，且是 GUI 配置表单的必要条件）。
 // apiKey 保存即写入凭据库 SODP_API_KEY，随后清空本字段——配置文件不落明文。
@@ -211,6 +216,59 @@ export function apply(ctx, config) {
     // 原生复合工具共享的 SODP 客户端：凭据即时快照，executeTool 走网关。
     const sodpClient = createSodpClient({ credentials })
 
+    // LLM 定性闭包：懒读 ctx.get('llm')/agentDefaultModel（模型或路由不可用时
+    // 编排工具记 llm_skipped_reason 降级，不失败）。
+    const llmVerdict = (input) => generateLlmVerdict(ctx, input)
+
+    // 写工具 agent 入口的运行时门禁：writeMode 凭据可变，注册期不预知，
+    // execute 内即时校验（与 execTool 白名单门禁双层防护）。
+    const requireConfirmWriteMode = async (toolName) => {
+      const writeMode = String((await credentials.resolve(WRITE_MODE_CREDENTIAL_REF))?.value ?? 'readonly')
+        .trim().toLowerCase()
+      if (writeMode !== 'confirm') {
+        throw new Error(`${toolName} 需要 writeMode=confirm（当前为只读 ${writeMode}）：请在插件配置面板切换写模式后重试`)
+      }
+    }
+
+    // ---- sodp/* Remote 命名空间（控制台 RPC 数据通道，卡 U1.1 契约）----
+    // 控制台 client.js 一律经 connection.rpc.call('/api','sodp/<method>') 直调；
+    // 未注册时网关无 /api/sodp/* 路由 → HTTP 404。resolveState 每次调用即时读
+    // 凭据（不缓存明文）；nativeTools 命中即插件进程内执行（远端网关无这些编排
+    // 工具名，转发只会 Unknown tool），未命中才 SodpClient.executeTool 转发。
+    const resolveState = async () => ({
+      domain: (await credentials.resolve(HOST_CREDENTIAL_REF))?.value,
+      apiKey: (await credentials.resolve(API_KEY_CREDENTIAL_REF))?.value,
+      writeMode: (await credentials.resolve(WRITE_MODE_CREDENTIAL_REF))?.value,
+      toolDomains: (await credentials.resolve(TOOL_DOMAINS_CREDENTIAL_REF))?.value,
+    })
+    const nativeTools = {
+      sodp_triage_alarm: (args, env) => runTriageAlarm(args, { client: sodpClient, signal: env?.signal, llmVerdict }),
+      sodp_triage_pending_alarms: (args, env) => runTriagePendingAlarms(args, { client: sodpClient, signal: env?.signal, llmVerdict }),
+      sodp_investigate_incident: async (args, env) => runInvestigateIncident(args, {
+        client: sodpClient,
+        domain: (await credentials.resolve(HOST_CREDENTIAL_REF))?.value,
+        signal: env?.signal,
+        llmVerdict,
+      }),
+      sodp_ioc_verdict: (args, env) => runIocVerdict(args, { client: sodpClient, signal: env?.signal, llmVerdict }),
+      sodp_batch_ioc_check: (args, env) => runBatchIocCheck(args, { client: sodpClient, signal: env?.signal, llmVerdict }),
+      sodp_check_local_file: (args, env) => runCheckLocalFile(args, { client: sodpClient, signal: env?.signal }),
+      sodp_scan_local_iocs: (args, env) => runScanLocalIocs(args, { client: sodpClient, signal: env?.signal }),
+      sodp_export_incident_report: (args, env) => runExportIncidentReport(args, { client: sodpClient, signal: env?.signal, cwd: process.cwd() }),
+      sodp_incident_append_probe: (args, env) => runIncidentAppendProbe(args, { client: sodpClient, signal: env?.signal }),
+      sodp_incident_create_from_alarm: (args, env) => runCreateIncidentFromAlarm(args, { client: sodpClient, signal: env?.signal }),
+      sodp_incident_append_alarms: (args, env) => runAppendAlarmsToIncident(args, { client: sodpClient, signal: env?.signal }),
+    }
+    const remoteReg = await tryRegisterRemoteService(ctx, {
+      resolveState,
+      client: sodpClient,
+      nativeTools,
+      warn: (message) => ctx.logger?.warn?.(`[SODP-config] ${message}`),
+    })
+    if (remoteReg.registered) {
+      ctx.logger?.info?.('[SODP-config] sodp Remote 命名空间已注册（testConnection/health/execTool/history*）')
+    }
+
     const investigateDefinition = {
       name: 'sodp_investigate_incident',
       description:
@@ -234,7 +292,7 @@ export function apply(ctx, config) {
       async execute(args, exec) {
         const domain = (await credentials.resolve(HOST_CREDENTIAL_REF))?.value
         try {
-          const result = await runInvestigateIncident(args, { client: sodpClient, domain, signal: exec?.signal })
+          const result = await runInvestigateIncident(args, { client: sodpClient, domain, signal: exec?.signal, llmVerdict })
           return JSON.stringify(result, null, 2)
         } catch (error) {
           if (error instanceof SodpHttpError) {
@@ -267,7 +325,7 @@ export function apply(ctx, config) {
       isConcurrencySafe: () => true,
       async execute(args, exec) {
         try {
-          const result = await runTriageAlarm(args, { client: sodpClient, signal: exec?.signal })
+          const result = await runTriageAlarm(args, { client: sodpClient, signal: exec?.signal, llmVerdict })
           return JSON.stringify(result, null, 2)
         } catch (error) {
           if (error instanceof SodpHttpError) {
@@ -304,7 +362,7 @@ export function apply(ctx, config) {
       },
       isConcurrencySafe: () => true,
       async execute(args, exec) {
-        const result = await runBatchIocCheck(args, { client: sodpClient, signal: exec?.signal })
+        const result = await runBatchIocCheck(args, { client: sodpClient, signal: exec?.signal, llmVerdict })
         return JSON.stringify(result, null, 2)
       },
     }
@@ -447,11 +505,124 @@ const triagePendingDefinition = {
       async execute(args, exec) {
         // 宽容解码：部分路由把对象参数序列化为 JSON 字符串（已知 GLM 路由问题）
         const parsed = typeof args === 'string' ? safeParseJson(args) : args
-        const result = await runTriagePendingAlarms(parsed ?? {}, { client: sodpClient, signal: exec?.signal })
+        const result = await runTriagePendingAlarms(parsed ?? {}, { client: sodpClient, signal: exec?.signal, llmVerdict })
         return JSON.stringify(result, null, 2)
       },
     }
     register(triagePendingDefinition)
+
+    const iocVerdictDefinition = {
+      name: 'sodp_ioc_verdict',
+      description:
+        '单 IOC 定性速查（一次调用替代情报+画像+定性三次串行）：自动判型（IP/域名/URL/MD5/SHA1/SHA256）+' +
+        '并发威胁情报与 IP 画像 + LLM 定性结论（conclusion 字段：verdict/verdict_label/summary/advice）。' +
+        '已查得的情报/画像可直传作证据避免重复查询；web_search=true 开启联网 OSINT 补查。',
+      parameters: {
+        ioc: { type: 'string', required: true, description: '待定性 IOC（IP/域名/URL/MD5/SHA1/SHA256）' },
+        ioc_type: { type: 'string', description: '显式指定类型（默认自动判型）' },
+        intelligence: { type: 'object', description: '已查得的威胁情报证据（可选直传）' },
+        ip_profile: { type: 'object', description: '已查得的 IP 画像证据（可选直传）' },
+        web_search: { type: 'boolean', description: '模型经 osint_lookup 联网补查公开 OSINT（默认 false）' },
+        include_llm_verdict: { type: 'boolean', description: '是否附带 LLM 定性结论（默认 true）' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: String(value) }],
+      },
+      isConcurrencySafe: () => true,
+      async execute(args, exec) {
+        const result = await runIocVerdict(args, { client: sodpClient, signal: exec?.signal, llmVerdict })
+        return JSON.stringify(result, null, 2)
+      },
+    }
+    register(iocVerdictDefinition)
+
+    const appendProbeDefinition = {
+      name: 'sodp_incident_append_probe',
+      description:
+        '追加目标只读探测（建单前先用）：按同租户/同客户/告警名称/源目的 IP 唯一性键，查最近一条已处置' +
+        '告警所属事件；24h 内且非终态 → eligible，优先追加告警而非新建重复事件。',
+      parameters: {
+        tenant_id: { type: 'string', description: '唯一性键：同租户 id（缺省不参与过滤）' },
+        customer_name: { type: 'string', description: '唯一性键：同客户' },
+        alarm_name: { type: 'string', description: '唯一性键：告警名称（threat_name 同义）' },
+        threat_name: { type: 'string', description: 'alarm_name 别名' },
+        src_ip: { type: 'string', description: '唯一性键：源 IP' },
+        dst_ip: { type: 'string', description: '唯一性键：目的 IP' },
+        exclude_alarm_ids: { type: 'array', items: { type: 'string' }, description: '排除告警（当前待研判告警组自身）' },
+        days: { type: 'number', description: '已处置告警检索窗口（默认 7 天，≤7）' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: String(value) }],
+      },
+      isConcurrencySafe: () => true,
+      async execute(args, exec) {
+        const result = await runIncidentAppendProbe(args, { client: sodpClient, signal: exec?.signal })
+        return JSON.stringify(result, null, 2)
+      },
+    }
+    register(appendProbeDefinition)
+
+    const createFromAlarmDefinition = {
+      name: 'sodp_incident_create_from_alarm',
+      description:
+        '告警转事件（write-capable，调用前需用户确认；execute 内运行时校验 writeMode=confirm）：' +
+        '按 INCIDENT_CREATE_STANDARD 契约 POST /api/v1/alarms/{id}/incident（单数路径）建单，' +
+        'alarm_ids 与 tenant_id 必填（缺 tenant_id 会产生孤儿事件）；等级按研判定级 0~4（误报一律 4）；' +
+        '可选 final_status（如 ignored）创建后一步置终态。',
+      parameters: {
+        alarm_ids: { type: 'array', items: { type: 'string' }, required: true, description: '关联告警 ID 数组（含主告警，自动去重）' },
+        alarm_id: { type: 'string', description: '单告警便捷入参（与 alarm_ids 合并去重）' },
+        incident_name: { type: 'string', required: true, description: '事件名称（建议「客户|标题|定性」格式 ≤40 字）' },
+        incident_level: { type: 'number', required: true, description: '研判定级 0~4（0=暂不确定 1=严重 2=高危 3=中危 4=低危，误报一律 4）' },
+        tenant_id: { type: 'number', required: true, description: '归属租户 id（必填，防孤儿事件）' },
+        conclusion: { type: 'string', description: '一句话研判结论' },
+        description: { type: 'string', description: '事件描述（可写七段式研判报告全文）' },
+        suggestion: { type: 'string', description: '处置建议（60~150 字）' },
+        system_name: { type: 'string', description: '源系统/设备名' },
+        attacker_ips: { type: 'array', items: { type: 'string' }, description: '攻击 IP 列表' },
+        victim_ips: { type: 'array', items: { type: 'string' }, description: '受害 IP 列表' },
+        attack_count: { type: 'number', description: '聚合次数' },
+        disposal_operations: { type: 'array', description: '处置操作 id 列表（number/string 混合）' },
+        final_status: { type: 'string', description: '创建后目标状态（如 ignored，经 /incidents/{id}/status 流转）' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: String(value) }],
+      },
+      isConcurrencySafe: () => false,
+      async execute(args, exec) {
+        await requireConfirmWriteMode('sodp_incident_create_from_alarm')
+        const result = await runCreateIncidentFromAlarm(args, { client: sodpClient, signal: exec?.signal })
+        return JSON.stringify(result, null, 2)
+      },
+    }
+    register(createFromAlarmDefinition)
+
+    const appendAlarmsDefinition = {
+      name: 'sodp_incident_append_alarms',
+      description:
+        '追加告警到已有事件（write-capable，调用前需用户确认；execute 内运行时校验 writeMode=confirm）：' +
+        'POST /api/v1/incidents/{id}/alarms 把告警绑定进既有事件（先用 sodp_incident_append_probe 探可追加目标）。',
+      parameters: {
+        incident_id: { type: 'number', required: true, description: '目标事件数字 id（如 6881）' },
+        alarm_ids: { type: 'array', items: { type: 'string' }, required: true, description: '追加告警 ID 数组（自动去重）' },
+        alarm_id: { type: 'string', description: '单告警便捷入参（与 alarm_ids 合并去重）' },
+        operator_id: { type: 'string', description: '操作人 id（可选透传）' },
+      },
+      output: {
+        schema: { type: 'string' },
+        render: (_args, value) => [{ type: 'text', text: String(value) }],
+      },
+      isConcurrencySafe: () => false,
+      async execute(args, exec) {
+        await requireConfirmWriteMode('sodp_incident_append_alarms')
+        const result = await runAppendAlarmsToIncident(args, { client: sodpClient, signal: exec?.signal })
+        return JSON.stringify(result, null, 2)
+      },
+    }
+    register(appendAlarmsDefinition)
 
     const definition = {
       name: 'SODP_status',
@@ -512,6 +683,7 @@ const triagePendingDefinition = {
         }
         const { catalog: _omit, ...probeSummary } = probe
         summary.probe = probeSummary
+        summary.llm = describeLlmRoute(ctx)
         summary.hint = probe.ok
           ? `连接正常，远端工具清单共 ${probe.toolCount ?? '未知'} 个工具（当前策略下暴露 ${summary.toolDomains?.exposedToolCount ?? '?'} 个），以 mcp__SODP__<工具名> 形式可用。`
           : '探测失败：检查域名是否可达、API Key 是否有效（HTTP 401/403 表示 Key 无效或权限不足）。'
