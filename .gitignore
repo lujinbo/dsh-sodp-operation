@@ -1,0 +1,11 @@
+# ---- 开发环境（非插件内容）----
+node_modules/
+
+# ---- 测试与临时产物 ----
+test/
+tmp/
+reports/
+docs/.test-results.json
+
+# ---- 误放入的外来文件（dsh-mcp-client 包残留，与本插件无关）----
+credentials.js

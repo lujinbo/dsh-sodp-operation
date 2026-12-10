@@ -56,6 +56,7 @@ dsh-sodp-operation/
 │   ├── tools/
 │   │   ├── investigate.js       # sodp_investigate_incident
 │   │   ├── triage-alarm.js      # sodp_triage_alarm
+│   │   ├── ioc-verdict.js       # sodp_ioc_verdict
 │   │   ├── batch-ioc.js         # sodp_batch_ioc_check
 │   │   └── local-forensics.js   # sodp_check_local_file / sodp_scan_local_iocs / sodp_export_incident_report
 │   └── remote-service.js        # Host→Client RPC：testConnection（优雅降级）

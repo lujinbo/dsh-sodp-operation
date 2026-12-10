@@ -9,7 +9,7 @@
 import { isEnabledLexical, resolveDomains, isToolExposed, isWriteTool } from "../lib/write-policy.js";
 
 const SERVER_NAME = "newpi-mcp-server";
-const SERVER_VERSION = "0.2.0";
+const SERVER_VERSION = "0.1.0";
 const DEFAULT_BASE_URL = "https://console.bigtong.cn";
 
 const baseUrl = normalizeBaseUrl(process.env.NEWPI_BASE_URL || DEFAULT_BASE_URL);

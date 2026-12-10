@@ -20,12 +20,26 @@
   - **`sodp_triage_pending_alarms`**：待处置告警批量研判（默认今日 pending；聚合去重 + 按等级排序的优先研判清单 + 公网攻击源情报富化）——「研判今日未处理的告警」用这个；
   - **`sodp_investigate_incident`**：事件全景研判（详情+告警时间线+研判记录+操作日志+知识库+公网 IOC 富化）；
   - **`sodp_triage_alarm`**：单告警溯源（详情+原始事件样本+已有 AI 报告+IDS 规则上下文+IOC 富化）；
-  - **`sodp_batch_ioc_check`**：批量 IOC 核查（判型去重、剔私网、并发情报+画像、可选近 7 天平台命中）；
+  - 以上三个研判编排工具默认附带 **LLM 定性结论**（`conclusion` 字段：verdict/verdict_label/summary/advice，跟随 Harness 部署默认模型；`include_llm_verdict=false` 可关，模型不可用时自动省略并回退规则推演），`sodp_ioc_verdict`/`sodp_batch_ioc_check` 同口径；
+  - **`sodp_ioc_verdict`**：单 IOC 定性速查（自动判型 + 威胁情报 + IP 画像 + LLM 定性结论；可直传已查得的情报/画像作证据，控制台「IOC 威胁情报 & 外部 IP 画像」卡即此接入；`web_search=true` 开启联网研判——模型经 `osint_lookup` 工具自查公开免认证 OSINT（Shodan InternetDB/ipinfo/BGPView/RDAP/Robtex/DoH/crt.sh/CertSpotter/bufferover/CIRCL hashlookup/Cymru MHR，abuse.ch 系可选 Auth-Key），查证日志在 `conclusion.searches`/顶层 `web_searches`；控制台卡「联网研判」勾选即此模式）；
+  - **`sodp_batch_ioc_check`**：批量 IOC 核查（判型去重、剔私网、并发情报+画像、可选近 7 天平台命中 + 整体 LLM 定性结论）；
   - **`sodp_check_local_file`**：本地文件 Hash 撞情报（只上传哈希摘要，文件内容不出本机）；
   - **`sodp_scan_local_iocs`**：本地日志 IOC 提取批量核查；
   - **`sodp_export_incident_report`**：事件取证报告落盘（工作区内 Markdown/JSON，六大节应急复盘模板）。
   - 工具选型决策树见随包分发的 `sodp-agent-tools` skill（研判优先用编排工具，禁止 ≥2 个 IOC 时循环单调）。
-- 另内置 **`sodp_incident_create`**（创建事件，write-capable：调用前需用户确认；默认关闭，在配置面板开启）。
+- 另有 **`sodp_incident_create_from_alarm`**（告警转事件，write-capable：按事件创建标准关联告警 +
+  tenant_id 建单，可选终态 ignored；writeMode=confirm 才暴露）、**`sodp_incident_append_alarms`**
+  （追加告警到已有事件，write-capable：POST /api/v1/incidents/{id}/alarms 补关联）、
+  **`sodp_incident_append_probe`**（只读探测：按同租户/同客户/告警名称/源目的 IP 唯一性规则
+  查最近一条已处置告警所属事件，24h 内且非终态 → eligible）与 **`sodp_incident_create`**
+  （手工事件，write-capable：调用前需用户确认；默认关闭，在配置面板开启）。
+- 运营台（左侧栏「SODP 运营台」）值班台研判结论与历史档案卡均带「追加到事件 / 创建事件」
+  入口（仅 writeMode=confirm 渲染）：追加弹窗经事件拾取器点选平台在途事件，调用
+  `sodp_incident_append_alarms` 把告警绑定进既有事件；创建事件弹窗按
+  INCIDENT_CREATE_STANDARD 预填建单字段（误报可勾选创建后置为已忽略），
+  并按唯一性规则探测可追加事件——24h 内在途事件预置为「追加到已有事件」。
+  告警处置状态机约束操作面：处置中（已绑定事件）锁定全部写入口；已标误报仅可
+  「取消误报」；已忽略仅可「取消忽略」。
 - 连接异常时调用 **`SODP_status`** 工具：报告域名 / Key 配置状态（不含明文）、写模式与工具域策略、
   已注册原生工具清单、平台工具目录探测结果与耗时（HTTP 401/403 表示 Key 无效或权限不足）。
 - **Key 轮换**：在配置面板粘贴新 Key 保存即可，凭据更新即时生效，无需重启。

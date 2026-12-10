@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "SODP operations",
-    "description": "SODP security operations platform integration — platform tools (alarms, incidents, FQL, intelligence, assets, reports) mount dynamically as mcp__SODP__*, plus native orchestration tools for full incident investigation, single-alarm triage, batch IOC checks, local file hash reputation, log IOC sweeps, and forensic report export. Fill in the domain and API key in the configuration panel: the key is stored encrypted, the connection starts automatically, and the read-only guardrail with tool-domain scoping is on by default.",
+    "description": "SODP security operations platform integration — platform tools (alarms, incidents, FQL, intelligence, assets, reports) mount dynamically as mcp__SODP__*, plus native orchestration tools for full incident investigation, single-alarm triage, single-IOC verdict, batch IOC checks, local file hash reputation, log IOC sweeps, and forensic report export. Fill in the domain and API key in the configuration panel: the key is stored encrypted, the connection starts automatically, and the read-only guardrail with tool-domain scoping is on by default.",
     "detail": "docs/DETAIL.md"
   }
 }

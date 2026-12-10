@@ -1,6 +1,6 @@
 {
   "name": "@local/sodp-operation",
-  "version": "0.2.0",
+  "version": "0.1.0",
   "private": true,
   "type": "module",
   "description": "SODP 安全运营平台接入：远端平台工具（告警/事件/FQL/情报/资产/报表）经只读门禁与工具域裁剪动态挂载；内置事件全景研判、单告警溯源、批量 IOC 核查、本地文件撞情报、日志 IOC 扫描、取证报告落盘等原生编排工具；配置面板管理域名/API Key（密文存储）与写模式/工具域策略。",

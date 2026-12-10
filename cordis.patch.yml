@@ -22,6 +22,10 @@
 
     - id: SODP-newpi-mcp
       name: '@deepseek-ai/dsh-mcp-client'
+      # ${credential:REF} 模板经凭据提供者解析；mcp-client 自身仅注入 tools，
+      # 不声明 credentials 会在提供者尚未激活时抢跑报
+      # "MCP credential templates require a credentials provider"。
+      inject: [credentials]
       config:
         serverName: SODP
         transport: stdio

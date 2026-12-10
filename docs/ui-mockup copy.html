@@ -897,34 +897,24 @@
       <section id="tab-overview">
         <div class="kpi-grid">
           <div class="kpi-card">
-            <div class="kpi-label"><span>聚合告警总量</span><span class="delta-up num" id="kpi-alarms-delta">↑ 12%</span></div>
+            <div class="kpi-label"><span>告警总量</span><span class="delta-up num" id="kpi-alarms-delta">↑ 12%</span></div>
             <div class="kpi-val num" id="kpi-alarms">1,284</div>
             <div class="kpi-sub">原始事件 48,920 条</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label"><span>待处置安全事件</span><span class="tag t-crit">需关注</span></div>
+            <div class="kpi-label"><span>未处置数</span><span class="tag t-crit">需关注</span></div>
             <div class="kpi-val num" id="kpi-pending" style="color:var(--high)">37</div>
-            <div class="kpi-sub">其中严重 3 · 高危 9</div>
+            <div class="kpi-sub">pending/processing/reviewing/returned 合计</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label"><span>高置信失陷主机</span><span class="delta-up">C2 / Webshell</span></div>
-            <div class="kpi-val num" id="kpi-crit" style="color:var(--crit)">4</div>
-            <div class="kpi-sub">涉及 2 个客户租户</div>
+            <div class="kpi-label"><span>已处置数</span><span class="delta-good">已闭环</span></div>
+            <div class="kpi-val num" id="kpi-done" style="color:var(--ok)">1,247</div>
+            <div class="kpi-sub">approved/false_positive/ignored 合计</div>
           </div>
           <div class="kpi-card">
-            <div class="kpi-label"><span>AI 研判覆盖率</span><span class="delta-good">↑ 18%</span></div>
-            <div class="kpi-val num" id="kpi-ai-cov">84.6%</div>
-            <div class="kpi-sub">累计归档 64 份研判卷宗</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label"><span>AI 识别误报过滤</span><span class="delta-good">降噪比</span></div>
-            <div class="kpi-val num" id="kpi-fp">61.2%</div>
-            <div class="kpi-sub">节省约 19.5 人时/周</div>
-          </div>
-          <div class="kpi-card">
-            <div class="kpi-label"><span>平均单案研判耗时</span><span class="delta-good">↓ 74%</span></div>
+            <div class="kpi-label"><span>AI 研判耗时</span><span class="delta-good">↓ 74%</span></div>
             <div class="kpi-val num" id="kpi-mttr">42s</div>
-            <div class="kpi-sub">平均调用 4.3 个平台工具</div>
+            <div class="kpi-sub">本地归档研判平均耗时</div>
           </div>
         </div>
 
@@ -1015,8 +1005,8 @@
           <div class="card">
             <div class="card-head">
               <div>
-                <div class="card-title">AI 研判定性分布 & 闭环漏斗</div>
-                <div class="card-hint">区分真实失陷威胁与拦截噪音 · 支持点击跳历史</div>
+                <div class="card-title">AI 研判定性分布</div>
+                <div class="card-hint">本地归档 verdict 分布 · 未定性计入 dim 段</div>
               </div>
               <button class="btn btn-sm" onclick="switchWbTab('history')">查看明细 →</button>
             </div>
@@ -1024,28 +1014,24 @@
               <svg viewBox="0 0 150 150" width="122" style="flex-shrink:0">
                 <g transform="rotate(-90 75 75)">
                   <circle cx="75" cy="75" r="52" fill="none" stroke="var(--bg-card-alt)" stroke-width="20"/>
-                  <!-- 误报 61% -->
-                  <circle cx="75" cy="75" r="52" fill="none" stroke="#3ecf8e" stroke-width="20" stroke-dasharray="199.3 326.7"/>
-                  <!-- 观测级攻击 25% -->
-                  <circle cx="75" cy="75" r="52" fill="none" stroke="#ffd24d" stroke-width="20" stroke-dasharray="81.7 326.7" stroke-dashoffset="-199.3"/>
-                  <!-- 真实威胁 14% -->
-                  <circle cx="75" cy="75" r="52" fill="none" stroke="#ff5d5d" stroke-width="20" stroke-dasharray="45.7 326.7" stroke-dashoffset="-281"/>
+                  <!-- 误报 54% -->
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="#3ecf8e" stroke-width="20" stroke-dasharray="177 326.7"/>
+                  <!-- 观测级攻击 22% -->
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="#ffd24d" stroke-width="20" stroke-dasharray="72.6 326.7" stroke-dashoffset="-177"/>
+                  <!-- 真实威胁 13% -->
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="#ff5d5d" stroke-width="20" stroke-dasharray="40.8 326.7" stroke-dashoffset="-249.6"/>
+                  <!-- 未定性 11% -->
+                  <circle cx="75" cy="75" r="52" fill="none" stroke="var(--ink-2)" stroke-width="20" stroke-dasharray="36.3 326.7" stroke-dashoffset="-290.4"/>
                 </g>
-                <text x="75" y="72" text-anchor="middle" fill="var(--ink-1)" font-size="19" font-weight="700">64</text>
+                <text x="75" y="72" text-anchor="middle" fill="var(--ink-1)" font-size="19" font-weight="700">72</text>
                 <text x="75" y="89" text-anchor="middle" fill="var(--ink-3)" font-size="10">已研判案件</text>
               </svg>
               <div style="flex:1;font-size:12.5px;display:flex;flex-direction:column;gap:7px">
-                <div style="display:flex;justify-content:space-between"><span><span class="dot dot-crit"></span> 真实失陷/高危威胁</span><b class="num">9 (14%)</b></div>
-                <div style="display:flex;justify-content:space-between"><span><span class="dot" style="background:var(--med)"></span> 攻击已拦截(观测级)</span><b class="num">16 (25%)</b></div>
-                <div style="display:flex;justify-content:space-between"><span><span class="dot dot-ok"></span> 业务/扫描器误报</span><b class="num">39 (61%)</b></div>
+                <div style="display:flex;justify-content:space-between"><span><span class="dot dot-crit"></span> 真实失陷/高危威胁</span><b class="num">9 (13%)</b></div>
+                <div style="display:flex;justify-content:space-between"><span><span class="dot" style="background:var(--med)"></span> 攻击已拦截(观测级)</span><b class="num">16 (22%)</b></div>
+                <div style="display:flex;justify-content:space-between"><span><span class="dot dot-ok"></span> 业务/扫描器误报</span><b class="num">39 (54%)</b></div>
+                <div style="display:flex;justify-content:space-between;color:var(--ink-3)"><span><span class="dot" style="background:var(--ink-2)"></span> 其他/未定性</span><b class="num">8 (11%)</b></div>
               </div>
-            </div>
-            <div style="border-top:1px solid var(--border-subtle);padding-top:10px;font-size:12px">
-              <div style="display:flex;justify-content:space-between;color:var(--ink-2)">
-                <span>事件闭环进度（sodp_incident_stats）</span>
-                <span class="num">已回写平台 52 / 64</span>
-              </div>
-              <div class="progress-bar"><span style="width:81%;background:linear-gradient(90deg,var(--accent),var(--ok))"></span></div>
             </div>
           </div>
         </div>
@@ -1139,7 +1125,6 @@
             <option value="agent">本地 DSH Agent 研判记录</option>
             <option value="platform">SODP 平台原生报告 (/analysis-reports)</option>
           </select>
-          <button class="btn btn-sm" style="margin-left:auto" onclick="showToast('已导出当前筛选的研判周报 Markdown 到剪贴板')">⇩ 导出交接周报</button>
         </div>
 
         <div id="historyContainer"></div>
@@ -1884,10 +1869,9 @@
               </div>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button class="btn btn-sm btn-primary" onclick="openCaseInCopilot('${item.id}')">跳转原对话会话与右侧画布 →</button>
-              ${!item.writtenBack ? `<button class="btn btn-sm" onclick="openWritebackModal('${item.id}')">回写事件叙事到 SODP</button>` : ''}
+              ${!item.writtenBack ? `<button class="btn btn-sm btn-primary" onclick="openWritebackModal('${item.id}')">回写处置结论</button>` : ''}
               <button class="btn btn-sm" onclick="showToast('已按最新 24h 时间窗重新发起同源复查')">二次复查</button>
-              <button class="btn btn-sm" onclick="showToast('已复制单案 Markdown 研判报告')">复制报告</button>
+              <button class="btn btn-sm" onclick="openCaseInCopilot('${item.id}')">跳转原对话会话与右侧画布 →</button>
             </div>
           </div>
         </div>
@@ -2028,15 +2012,13 @@
 
   function updateKpiRange(range) {
     const map = {
-      '24h': { a: '198', p: '12', c: '2', cov: '89.0%', fp: '65.4%', m: '38s' },
-      '7d':  { a: '1,284', p: '37', c: '4', cov: '84.6%', fp: '61.2%', m: '42s' },
-      '30d': { a: '5,610', p: '54', c: '11', cov: '81.2%', fp: '59.8%', m: '45s' }
+      '24h': { a: '198', p: '12', d: '186', m: '38s' },
+      '7d':  { a: '1,284', p: '37', d: '1,247', m: '42s' },
+      '30d': { a: '5,610', p: '54', d: '5,556', m: '45s' }
     }[range];
     document.getElementById('kpi-alarms').textContent = map.a;
     document.getElementById('kpi-pending').textContent = map.p;
-    document.getElementById('kpi-crit').textContent = map.c;
-    document.getElementById('kpi-ai-cov').textContent = map.cov;
-    document.getElementById('kpi-fp').textContent = map.fp;
+    document.getElementById('kpi-done').textContent = map.d;
     document.getElementById('kpi-mttr').textContent = map.m;
   }
 
