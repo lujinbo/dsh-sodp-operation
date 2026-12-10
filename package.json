@@ -18,7 +18,8 @@
     "locale/*.json",
     "mcp/newpi-mcp-server.mjs",
     "skills",
-    "docs",
+    "docs/DETAIL.md",
+    "docs/INCIDENT_CREATE_STANDARD.md",
     "icon.svg"
   ],
   "dsh": {

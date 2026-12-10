@@ -7,5 +7,11 @@ tmp/
 reports/
 docs/.test-results.json
 
+# ---- 开发文档（插件只需 DETAIL.md 与 INCIDENT_CREATE_STANDARD.md）----
+docs/DEVELOPMENT_PLAN.md
+docs/LOOP_*.md
+docs/TEST_REPORT.md
+docs/ui-mockup*.html
+
 # ---- 误放入的外来文件（dsh-mcp-client 包残留，与本插件无关）----
 credentials.js
